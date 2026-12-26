@@ -36,6 +36,12 @@
         </div>
         <div id="items" role="tabpanel"></div>
         <div id="settings" role="tabpanel" hidden>
+          <label class="switch">Sound effects
+            <input type="checkbox" role="switch" id="sound-enabled" checked />
+          </label>
+          <label class="switch">Volume
+            <input type="range" id="volume" min="0" max="100" value="35" />
+          </label>
           <div class="settings-title">Show pop-ups</div>
           <div id="popups"></div>
           <div class="settings-note">Hidden pop-ups still give points.</div>
@@ -43,6 +49,7 @@
       </section>
     </main>
     <script src="fire.js"></script>
+    <script src="sounds.js"></script>
     <script src="overlay.js"></script>
   </body>
 </html>

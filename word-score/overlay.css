@@ -313,7 +313,12 @@ header button:hover {
   -webkit-app-region: no-drag;
 }
 
-.switch input {
+#volume {
+  width: 145px;
+  accent-color: #ffc845;
+}
+
+.switch input[type="checkbox"] {
   position: relative;
   width: 40px;
   height: 22px;
@@ -324,7 +329,7 @@ header button:hover {
   cursor: pointer;
 }
 
-.switch input::before {
+.switch input[type="checkbox"]::before {
   content: "";
   position: absolute;
   top: 3px;

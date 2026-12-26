@@ -11,7 +11,7 @@ A transparent layer over all screens that shows animated pop-ups for what you do
 | Scrolling | 2 per wheel step, combined into one pop-up every 350 ms |
 | Switching windows | 5 |
 
-Ordinary typing has no pop-up, because it already scores through words. Fireworks show each time you have earned another 1,000 points in total. Buying items does not lower that total.
+Ordinary typing has no pop-up, because it already scores through words. The first level-up takes 1,000 points; each later level costs 1,000 more than the previous one (3,000 total to level 3, 6,000 to level 4). Buying items does not lower the points used for level progress.
 
 To change these numbers, edit `rewards` and `pointsPerLevel` in [settings.js](../word-score/settings.js) and restart the app.
 

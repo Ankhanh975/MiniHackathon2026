@@ -134,6 +134,7 @@ for (const tab of tabs) {
 }
 
 window.wordScore.onGameEvent((event) => {
+  playGameSound(event);
   if (event.type === "typing") {
     restartPauseBar(event.pauseMs);
     return;

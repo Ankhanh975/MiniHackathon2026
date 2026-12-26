@@ -35,6 +35,8 @@ npm start
 
 Drag the panel to move it. To reset the score and items or quit, right-click the blue and red icon in the system tray.
 
+Open **Shop → Settings** to mute sound effects or change their volume. Both preferences persist locally. Recognized words, bonuses, round scores, purchases and level-ups have separate sounds.
+
 ## Tests
 
 ```powershell

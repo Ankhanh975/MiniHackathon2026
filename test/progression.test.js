@@ -56,12 +56,24 @@ test("combines scroll events into one combo reward", () => {
   assert.equal(getScrollReward(0, { x: 145, y: 90 }, "down"), undefined);
 });
 
-test("returns only the highest level passed by a reward", () => {
+test("requires more points for each successive level", () => {
   const { pointsPerLevel: step } = settings;
-  assert.deepEqual(getReachedLevel(step - 1, step), { level: 2, points: step });
-  assert.deepEqual(getReachedLevel(step - 5, step * 3 + 5), {
-    level: 4,
+  assert.equal(getReachedLevel(step - 1, step - 1), undefined);
+  assert.deepEqual(getReachedLevel(step - 1, step), {
+    level: 2,
+    points: step,
+  });
+  assert.deepEqual(getReachedLevel(step * 3 - 1, step * 3), {
+    level: 3,
     points: step * 3,
   });
-  assert.equal(getReachedLevel(step, step + 1), undefined);
+  assert.deepEqual(getReachedLevel(step * 6 - 1, step * 6), {
+    level: 4,
+    points: step * 6,
+  });
+  assert.deepEqual(getReachedLevel(step * 2 + step / 2, step * 6 + 5), {
+    level: 4,
+    points: step * 6,
+  });
+  assert.equal(getReachedLevel(step * 6, step * 6 + 1), undefined);
 });

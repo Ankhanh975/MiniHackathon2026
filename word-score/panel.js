@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
 const { getPythonPath } = require("../src/python-path");
+const { getReachedLevel } = require("../src/progression");
 const { PopupSettings } = require("./popups");
 const { ScoreGame } = require("./score-game");
 const settings = require("./settings");
@@ -72,6 +73,7 @@ function createPanel() {
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
+      autoplayPolicy: "no-user-gesture-required",
       backgroundThrottling: false,
     },
   });
@@ -177,6 +179,7 @@ async function startWordPanel({ onScoreRaised }) {
       }
       panel.webContents.send("game-event", {
         ...event,
+        levelUp: Boolean(getReachedLevel(savedEarned, earned)),
         pauseMs: settings.pauseMs,
         shop: game.shopItems(),
       });

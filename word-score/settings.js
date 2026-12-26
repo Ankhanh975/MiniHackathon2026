@@ -83,7 +83,7 @@ module.exports = {
     windowSwitch: 5,
   },
 
-  // Fireworks every time the total points earned pass a multiple of this.
-  // Buying items does not lower that total.
+  // Points needed for the first level-up. Each later level costs another
+  // pointsPerLevel more than the previous one. Buying items does not lower it.
   pointsPerLevel: 1000,
 };

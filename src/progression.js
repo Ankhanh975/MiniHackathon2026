@@ -56,13 +56,31 @@ function getScrollReward(scrollCount, position, direction) {
   };
 }
 
-// A round can pass several levels at once. Only the highest one is celebrated.
+function getLevelForScore(score) {
+  let level = 1;
+  let pointsAtLevel = 0;
+  let pointsToNextLevel = pointsPerLevel;
+
+  while (score >= pointsAtLevel + pointsToNextLevel) {
+    pointsAtLevel += pointsToNextLevel;
+    level += 1;
+    pointsToNextLevel = level * pointsPerLevel;
+  }
+
+  return level;
+}
+
+// A reward can pass several levels at once. Only the highest one is celebrated.
 function getReachedLevel(previousScore, nextScore) {
-  const levelsPassed = Math.floor(nextScore / pointsPerLevel);
-  if (levelsPassed <= Math.floor(previousScore / pointsPerLevel)) {
+  const previousLevel = getLevelForScore(previousScore);
+  const level = getLevelForScore(nextScore);
+  if (level <= previousLevel) {
     return undefined;
   }
-  return { level: levelsPassed + 1, points: levelsPassed * pointsPerLevel };
+  return {
+    level,
+    points: (level * (level - 1) * pointsPerLevel) / 2,
+  };
 }
 
 module.exports = {
