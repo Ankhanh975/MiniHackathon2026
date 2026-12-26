@@ -1,33 +1,41 @@
-# Word Score
+# MiniHackathon 2026 overlays
 
-A Windows desktop overlay that turns writing into points, in any app. Each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score.
+Two separate Windows desktop overlays that make everyday computer use feel like a game.
 
-The app is in the `word-score` folder. Its [README](word-score/README.md) explains the rules, how to change them and what is saved.
+| App | What it does | Folder | Start it with |
+| --- | --- | --- | --- |
+| **Word Score** | Each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score. | `word-score` | `npm start` |
+| **Click Gold** | Clicks, typing, hotkeys, scrolling and switching windows earn gold, with pop-ups and a session panel. | `src` | `npm run start:gold` |
+
+Their READMEs have the details: [Word Score](word-score/README.md) and [Click Gold](src/README.md).
 
 ## Requirements
 
 - Windows 10 or later
 - Node.js and npm
-- Python 3.10 or later, with no extra packages
+- Python 3.10 or later
 
-## Set up and run
+## Setup
 
 ```powershell
 npm install
-npm start
+python -m pip install -r requirements.txt
 ```
 
-If `python` does not start the Python you want to use, set its path first:
+The second command is only needed for Click Gold. Word Score needs no Python packages.
+
+If `python` does not start the Python you want to use, set its path before starting either app:
 
 ```powershell
 $env:PYTHON = "C:\Path\To\python.exe"
 ```
-
-To quit, right-click the blue and red icon in the system tray.
 
 ## Tests
 
 ```powershell
 npm test
 python -m unittest discover -s word-score
+python -m unittest discover -s test -p "test_*.py"
 ```
+
+The last command tests Click Gold and needs its Python packages.

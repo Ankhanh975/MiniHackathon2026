@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stick Man Overlay</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <aside id="session-hud" aria-label="Session stats">
+      <div class="hud-heading">
+        <span>SESSION HUD</span>
+        <span class="hud-status">
+          <span class="hud-status-dot" aria-hidden="true"></span>
+          LIVE
+        </span>
+      </div>
+      <div class="hud-stat hud-combo">
+        <span class="hud-label">COMBO</span>
+        <span class="combo-meter">
+          <span id="session-combo" class="combo-value">—</span>
+        </span>
+      </div>
+      <div class="hud-stat hud-gold">
+        <span class="hud-label">GOLD</span>
+        <span class="hud-value">
+          <span class="gold-icon" aria-hidden="true">G</span>
+          <span id="session-gold">0</span>
+        </span>
+      </div>
+      <div class="hud-footer">
+        <div class="hud-stat hud-compact">
+          <span class="hud-label">LEVEL</span>
+          <span id="session-level" class="hud-value">1</span>
+        </div>
+        <div class="hud-stat hud-compact hud-time">
+          <span class="hud-label">SESSION</span>
+          <span id="session-time" class="hud-value">00:00</span>
+        </div>
+      </div>
+    </aside>
+    <div id="celebrations" aria-live="off"></div>
+    <script src="renderer.js"></script>
+  </body>
+</html>
