@@ -199,3 +199,147 @@ button {
   color: #b9c0dc;
   cursor: default;
 }
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding-left: 4px;
+}
+
+#title,
+#mini-score {
+  flex: 1;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#title {
+  color: #b9c0dc;
+}
+
+#mini-score {
+  display: none;
+  font-size: 18px;
+}
+
+header button {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  background: #3a4160;
+  font-size: 16px;
+  line-height: 1;
+}
+
+header button:hover {
+  background: #4c5580;
+}
+
+#close:hover {
+  background: #e6464b;
+}
+
+.minimized main > :not(header),
+.minimized #title {
+  display: none;
+}
+
+.minimized #mini-score {
+  display: block;
+}
+
+.round {
+  position: relative;
+}
+
+#fire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Above the flames. */
+#message,
+.boxes,
+.pause {
+  position: relative;
+}
+
+.on-fire #message {
+  text-shadow: 0 0 3px #000, 0 0 6px #000;
+}
+
+.on-fire #chips {
+  outline: 2px solid #8fdcff;
+}
+
+.on-fire #multiplier {
+  outline: 2px solid #ffc845;
+}
+
+.settings-title {
+  margin: 4px 4px 8px;
+  font-size: 14px;
+}
+
+#popups {
+  display: grid;
+  gap: 6px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #262c47;
+  font-size: 14px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.switch input {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: 11px;
+  background: #4c5580;
+  appearance: none;
+  cursor: pointer;
+}
+
+.switch input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.switch input:checked {
+  background: #23804a;
+}
+
+.switch input:checked::before {
+  left: 21px;
+}
+
+.settings-note {
+  margin: 10px 4px 0;
+  color: #b9c0dc;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+}

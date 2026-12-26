@@ -23,6 +23,7 @@ let pendingScrollDirection;
 let scrollRewardTimer;
 let shuttingDown = false;
 let scoreGame;
+let popupSettings;
 
 function createOverlayWindow() {
   overlayBounds = getVirtualDesktopBounds(screen.getAllDisplays());
@@ -92,6 +93,13 @@ async function startTrackingWindowSwitches() {
   checkActiveWindow();
 }
 
+// The switches in the shop hide pop-ups. Their points still count.
+function showPopup(channel, celebration) {
+  if (popupSettings.shows(celebration.type)) {
+    overlayWindow.webContents.send(channel, celebration);
+  }
+}
+
 function handleMouseClick(event) {
   const celebration = getClickCelebration(event);
   if (!celebration || !overlayBounds || !overlayWindow.isVisible()) {
@@ -106,7 +114,7 @@ function handleMouseClick(event) {
     return;
   }
 
-  overlayWindow.webContents.send("mouse-click-celebration", {
+  showPopup("mouse-click-celebration", {
     type: celebration.type,
     clicks: celebration.clicks,
     points: celebration.points,
@@ -152,7 +160,7 @@ function handleActivityReward(activityType, event) {
   }
 
   lastActivityRewardAt.set(activityType, now);
-  overlayWindow.webContents.send("activity-reward", {
+  showPopup("activity-reward", {
     type: reward.type,
     label: reward.label,
     points: reward.points,
@@ -183,7 +191,7 @@ function flushScrollReward() {
     return;
   }
 
-  overlayWindow.webContents.send("activity-reward", reward);
+  showPopup("activity-reward", reward);
   scoreGame.addPoints(reward.points);
 }
 
@@ -193,7 +201,7 @@ function celebrateLevel(previousScore, nextScore) {
     return;
   }
 
-  overlayWindow.webContents.send("activity-reward", {
+  showPopup("activity-reward", {
     type: "milestone",
     label: "LEVEL UP!",
     level: reached.level,
@@ -315,7 +323,9 @@ async function start() {
   screen.on("display-added", updateOverlayBounds);
   screen.on("display-removed", updateOverlayBounds);
   screen.on("display-metrics-changed", updateOverlayBounds);
-  scoreGame = await startWordPanel({ onScoreRaised: celebrateLevel });
+  ({ game: scoreGame, popups: popupSettings } = await startWordPanel({
+    onScoreRaised: celebrateLevel,
+  }));
   startInputRecorder();
   await startTrackingWindowSwitches();
 }

@@ -14,14 +14,14 @@ module.exports = {
     hands: {
       name: "Hands",
       description: "+1 chip per word",
-      price: 100,
+      price: 1000,
       priceGrowth: 1.5,
       chipsPerWord: 1,
     },
     streak: {
       name: "Streak",
       description: "Each word in a row adds more multiplier",
-      price: 500,
+      price: 20000,
       maxLevel: 1,
       // The first word adds 0.1, the second 0.2 and so on, up to 1 per word.
       step: 0.1,
@@ -30,17 +30,25 @@ module.exports = {
     plasma: {
       name: "Plasma",
       description: "Press . to balance chips and multiplier",
-      price: 1000,
+      price: 100000,
       maxLevel: 1,
     },
     even: {
       name: "Even#",
       description: "+1 multiplier every 2 words",
-      price: 300,
+      price: 3000,
       maxLevel: 1,
       everyWords: 2,
       multiplier: 1,
     },
+  },
+
+  // Flames while chips x multiplier is more than timesAverage times the average
+  // of the latest averageRounds rounds. There is no fire before minRounds rounds.
+  fire: {
+    timesAverage: 5,
+    averageRounds: 10,
+    minRounds: 3,
   },
 
   // Points that go straight to the score, without the multiplier.

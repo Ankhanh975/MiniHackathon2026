@@ -5,19 +5,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
 const { getPythonPath } = require("../src/python-path");
+const { PopupSettings } = require("./popups");
 const { ScoreGame } = require("./score-game");
 const settings = require("./settings");
 
-const WINDOW = { width: 300, height: 236, margin: 16 };
+const WINDOW = { width: 300, height: 268, margin: 16 };
 const SHOP_HEIGHT = 312;
+const MINIMIZED = { width: 190, height: 48 };
 
 let panel;
 let tray;
 let recorder;
 let quitting = false;
-// How far the open shop pushed the panel up to stay on the screen.
-let shopShift = 0;
-let shopOpen = false;
+// How far growing pushed the panel back to stay on the screen.
+let shift = { x: 0, y: 0 };
 
 function scoreFile() {
   return path.join(app.getPath("userData"), "score.json");
@@ -34,12 +35,13 @@ function loadProgress() {
         ([id, level]) => Object.hasOwn(settings.shop, id) && Number.isInteger(level) && level > 0,
       ),
     );
-    return { score, earned, items };
+    const rounds = Array.isArray(saved.rounds) ? saved.rounds.filter(Number.isFinite) : [];
+    return { score, earned, items, rounds };
   } catch (error) {
     if (error.code !== "ENOENT") {
       console.error("Unable to read the saved score, starting at 0:", error);
     }
-    return { score: 0, earned: 0, items: {} };
+    return { score: 0, earned: 0, items: {}, rounds: [] };
   }
 }
 
@@ -77,22 +79,21 @@ function createPanel() {
   return panel.loadFile(path.join(__dirname, "overlay.html"));
 }
 
-// The window only covers the shop while it is open, so it never blocks clicks
-// on the app underneath.
-function showShop(open) {
-  if (open === shopOpen) {
-    return;
-  }
-  shopOpen = open;
+// The window is only as big as what it shows, so it never blocks clicks on the
+// app underneath.
+function resizePanel({ shopOpen, minimized }) {
+  const { width, height } = minimized
+    ? MINIMIZED
+    : { width: WINDOW.width, height: WINDOW.height + (shopOpen ? SHOP_HEIGHT : 0) };
   const bounds = panel.getBounds();
-  const height = WINDOW.height + (open ? SHOP_HEIGHT : 0);
-  if (open) {
-    const { workArea } = screen.getDisplayMatching(bounds);
-    const lowestY = Math.max(workArea.y, workArea.y + workArea.height - height);
-    shopShift = Math.max(0, bounds.y - lowestY);
-  }
-  const y = bounds.y + (open ? -shopShift : shopShift);
-  panel.setBounds({ x: bounds.x, y, width: WINDOW.width, height });
+  const { workArea } = screen.getDisplayMatching(bounds);
+  // Go back to where the panel was before it was pushed, then push it as needed.
+  const x = bounds.x + shift.x;
+  const y = bounds.y + shift.y;
+  const lastX = Math.max(workArea.x, workArea.x + workArea.width - width);
+  const lastY = Math.max(workArea.y, workArea.y + workArea.height - height);
+  shift = { x: Math.max(0, x - lastX), y: Math.max(0, y - lastY) };
+  panel.setBounds({ x: x - shift.x, y: y - shift.y, width, height });
 }
 
 function createTray(game) {
@@ -132,7 +133,7 @@ function startRecorder(game) {
   readline.createInterface({ input: recorder.stdout }).on("line", (line) => {
     const event = JSON.parse(line);
     if (event.type === "word") {
-      game.wordFinished(event.length);
+      game.wordFinished(event.length, event.valid);
     } else if (event.type === "period") {
       game.periodPressed();
     } else if (event.type === "key") {
@@ -152,8 +153,11 @@ function startRecorder(game) {
   });
 }
 
-// Returns the game, so the pop-ups can add their points to the same score.
+// Returns the game, so the pop-ups can add their points to the same score, and
+// the pop-up switches.
 async function startWordPanel({ onScoreRaised }) {
+  const popups = new PopupSettings(path.join(app.getPath("userData"), "settings.json"));
+  ipcMain.handle("get-popups", () => popups.list());
   await createPanel();
   const progress = loadProgress();
   let savedEarned = progress.earned;
@@ -162,8 +166,8 @@ async function startWordPanel({ onScoreRaised }) {
     settings,
     ...progress,
     onChange(event) {
-      const { score, earned, items } = game;
-      const newProgress = JSON.stringify({ score, earned, items });
+      const { score, earned, items, rounds } = game;
+      const newProgress = JSON.stringify({ score, earned, items, rounds });
       if (newProgress !== savedProgress) {
         saveProgress(newProgress);
         savedProgress = newProgress;
@@ -181,12 +185,14 @@ async function startWordPanel({ onScoreRaised }) {
     },
   });
   ipcMain.on("buy", (_event, id) => game.buy(id));
-  ipcMain.on("show-shop", (_event, open) => showShop(open === true));
+  ipcMain.on("resize", (_event, view) => resizePanel(view));
+  ipcMain.on("close", () => app.quit());
+  ipcMain.on("set-popup", (_event, id, on) => popups.set(id, on === true));
   game.report("start");
   panel.showInactive();
   createTray(game);
   startRecorder(game);
-  return game;
+  return { game, popups };
 }
 
 app.on("before-quit", () => {

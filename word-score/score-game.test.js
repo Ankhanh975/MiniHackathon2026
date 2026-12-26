@@ -5,6 +5,7 @@ const { ScoreGame } = require("./score-game");
 const settings = {
   pauseMs: 3000,
   startingMultiplier: 1,
+  fire: { timesAverage: 5, averageRounds: 4, minRounds: 3 },
   shop: {
     hands: { price: 100, priceGrowth: 1.5, chipsPerWord: 1 },
     streak: { price: 500, maxLevel: 1, step: 0.1, maxStep: 1 },
@@ -31,6 +32,18 @@ test("without items, a word adds its length to the chips and the multiplier stay
   game.wordFinished(5);
   game.wordFinished(3);
   assert.deepEqual([game.chips, game.multiplier, game.score], [8, 1, 0]);
+});
+
+test("an invalid word resets the multiplier and streak without removing its chips", (t) => {
+  const { game } = startGame(t, 0, { even: 1 });
+  game.wordFinished(5, true);
+  game.wordFinished(5, true);
+  game.wordFinished(4, false);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [14, 1, 0]);
+  game.wordFinished(3, true);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [17, 1, 0]);
+  game.wordFinished(3, true);
+  assert.equal(game.multiplier, 2);
 });
 
 test("a pause adds chips x multiplier to the score and starts a new round", (t) => {
@@ -150,4 +163,22 @@ test("the shop refuses unknown, unaffordable and sold-out items", (t) => {
   assert.equal(game.buy("even"), false);
   assert.equal(game.score, 400);
   assert.equal(events.length, 1);
+});
+
+test("the fire needs a few rounds, then a round worth over 5 times their average", (t) => {
+  const { game, events } = startGame(t);
+  for (let round = 0; round < 3; round += 1) {
+    game.wordFinished(10);
+    assert.equal(events.at(-1).onFire, false);
+    t.mock.timers.tick(3000);
+  }
+  game.wordFinished(50);
+  assert.equal(events.at(-1).onFire, false);
+  game.wordFinished(1);
+  assert.equal(events.at(-1).onFire, true);
+  t.mock.timers.tick(3000);
+  assert.equal(events.at(-1).onFire, false);
+  game.wordFinished(10);
+  t.mock.timers.tick(3000);
+  assert.deepEqual(game.rounds, [10, 10, 51, 10]);
 });

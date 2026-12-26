@@ -8,11 +8,18 @@
   </head>
   <body>
     <main>
+      <header>
+        <span id="title">Word Score</span>
+        <output id="mini-score">0</output>
+        <button id="minimize" type="button" aria-label="Minimize" title="Minimize">&minus;</button>
+        <button id="close" type="button" aria-label="Close" title="Close">&times;</button>
+      </header>
       <section class="score">
         <span class="label">Score</span>
         <output id="score">0</output>
       </section>
       <section class="round">
+        <canvas id="fire"></canvas>
         <div id="message"></div>
         <div class="boxes">
           <output id="chips" class="box">0</output>
@@ -28,10 +35,14 @@
           <button type="button" role="tab" aria-selected="false" aria-controls="settings">Settings</button>
         </div>
         <div id="items" role="tabpanel"></div>
-        <!-- Empty until GoldenApple's settings are ready. -->
-        <div id="settings" role="tabpanel" hidden></div>
+        <div id="settings" role="tabpanel" hidden>
+          <div class="settings-title">Show pop-ups</div>
+          <div id="popups"></div>
+          <div class="settings-note">Hidden pop-ups still give points.</div>
+        </div>
       </section>
     </main>
+    <script src="fire.js"></script>
     <script src="overlay.js"></script>
   </body>
 </html>

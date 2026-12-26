@@ -1,8 +1,8 @@
 """Reports the length of each word typed in any app on Windows.
 
-Only the length of the current word is kept. The one key that is reported by
-itself is the period, for the Plasma item. Which keys were pressed is never
-stored or saved. Needs nothing beyond Python itself.
+The current word is kept in memory only until it is checked against a local
+dictionary. Its length, whether it was found, and period presses (for the Plasma
+item) are reported to the app. The text itself is never reported or saved.
 """
 
 import ctypes
@@ -11,6 +11,8 @@ import os
 import sys
 import threading
 from ctypes import wintypes
+
+import cmudict
 
 WH_KEYBOARD_LL = 13
 WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x104, 0x105
@@ -29,41 +31,84 @@ CHARACTER_KEYS = {
     0xE2,
     VK_PACKET,  # characters sent by programs such as accent keyboards
 }
+PUNCTUATION_KEYS = {
+    0xBA: (";", ":"),
+    0xBB: ("=", "+"),
+    0xBC: (",", "<"),
+    0xBD: ("-", "_"),
+    0xBE: (".", ">"),
+    0xBF: ("/", "?"),
+    0xC0: ("`", "~"),
+    0xDB: ("[", "{"),
+    0xDC: ("\\", "|"),
+    0xDD: ("]", "}"),
+    0xDE: ("'", '"'),
+    0xE2: ("\\", "|"),
+}
+ENGLISH_WORDS = frozenset(word.lower() for word in cmudict.words())
+WORD_BOUNDARY_PUNCTUATION = ".,!?;:\"'()[]{}"
+
+
+def is_english_word(word):
+    candidate = word.strip(WORD_BOUNDARY_PUNCTUATION).lower()
+    return bool(candidate) and candidate in ENGLISH_WORDS
 
 
 class WordTracker:
-    """Counts the characters of the current word."""
+    """Keeps the current word in memory to check it when Space or a period ends it."""
 
     def __init__(self):
         self.length = 0
+        self.word = ""
         self.held_keys = set()
 
-    def is_period(self, key, shortcut=False, shift=False):
+    def is_period(self, key, shortcut=False, shifted=False):
         """Call before press(), so that holding the key down counts once."""
         if shortcut or key in self.held_keys:
             return False
-        return key == VK_DECIMAL or (key == VK_OEM_PERIOD and not shift)
+        return key == VK_DECIMAL or (key == VK_OEM_PERIOD and not shifted)
 
-    def press(self, key, shortcut=False):
-        """Returns the word's length when this key finishes a word."""
+    def press(self, key, shortcut=False, shifted=False):
+        """Returns the finished word's length and dictionary validity."""
+        period = self.is_period(key, shortcut, shifted)
         repeated = key in self.held_keys
         self.held_keys.add(key)
         if key in MODIFIER_KEYS:
             return None
         if shortcut:
             self.length = 0
+            self.word = ""
+        elif period:
+            # The period is the last character of the word. Without a word
+            # before it, as in "...", it counts for nothing.
+            length, self.length = self.length, 0
+            word, self.word = self.word, ""
+            if length:
+                return length + 1, is_english_word(word)
+        elif key in (VK_DECIMAL, VK_OEM_PERIOD) and repeated:
+            pass
         elif key in CHARACTER_KEYS:
             # Holding a key down is one character, so it can't farm chips.
             if not repeated:
                 self.length += 1
+                if 0x41 <= key <= 0x5A:
+                    self.word += chr(key).lower()
+                elif key in PUNCTUATION_KEYS:
+                    self.word += PUNCTUATION_KEYS[key][int(shifted)]
+                elif key == VK_PACKET:
+                    self.word += "\0"
+                else:
+                    self.word += chr(key)
         elif key == VK_BACK:
             self.length = max(0, self.length - 1)
+            self.word = self.word[:-1]
         else:
             # Space finishes the word. Enter, Tab, arrows and the rest drop it,
             # which also keeps the length of a password off the screen.
             length, self.length = self.length, 0
+            word, self.word = self.word, ""
             if key == VK_SPACE and length:
-                return length
+                return length, is_english_word(word)
         return None
 
     def release(self, key):
@@ -137,14 +182,18 @@ def record_words():
             if window != active_window:
                 active_window = window
                 tracker.length = 0
+                tracker.word = ""
             shortcut = is_shortcut()
-            period = tracker.is_period(key, shortcut, is_down(VK_SHIFT))
-            length = tracker.press(key, shortcut)
-            if length:
-                emit({"type": "word", "length": length})
-            elif period:
+            shifted = is_down(VK_SHIFT) or is_down(0xA0) or is_down(0xA1)
+            period = tracker.is_period(key, shortcut, shifted)
+            result = tracker.press(key, shortcut, shifted)
+            if result:
+                length, valid = result
+                emit({"type": "word", "length": length, "valid": valid})
+            # After the word, so that Plasma balances the whole sentence.
+            if period:
                 emit({"type": "period"})
-            elif key not in MODIFIER_KEYS:
+            elif not result and key not in MODIFIER_KEYS:
                 emit({"type": "key"})
         return result
 

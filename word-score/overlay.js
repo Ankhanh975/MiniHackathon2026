@@ -1,11 +1,22 @@
 const SCORED_DISPLAY_MS = 1200;
 
 const elements = Object.fromEntries(
-  ["score", "chips", "multiplier", "message", "pause-bar", "shop-button", "shop", "items"].map((id) => [
-    id,
-    document.getElementById(id),
-  ]),
+  [
+    "score",
+    "mini-score",
+    "chips",
+    "multiplier",
+    "message",
+    "pause-bar",
+    "shop-button",
+    "shop",
+    "items",
+    "popups",
+    "minimize",
+    "close",
+  ].map((id) => [id, document.getElementById(id)]),
 );
+const view = { shopOpen: false, minimized: false };
 let newRoundTimer;
 let pauseAnimation;
 const itemRows = new Map();
@@ -13,7 +24,11 @@ const itemRows = new Map();
 function show(id, value) {
   const text = value.toLocaleString("en-US", { maximumFractionDigits: 2 });
   elements[id].textContent = text;
-  elements[id].classList.toggle("long", id !== "score" && text.length > 4);
+  if (id === "score") {
+    elements["mini-score"].textContent = text;
+  } else {
+    elements[id].classList.toggle("long", text.length > 4);
+  }
 }
 
 function bump(id) {
@@ -23,8 +38,10 @@ function bump(id) {
   );
 }
 
-function showRound({ chips, multiplier }) {
+function showRound({ chips, multiplier, onFire }) {
   clearTimeout(newRoundTimer);
+  newRoundTimer = undefined;
+  setFire(onFire);
   show("chips", chips);
   show("multiplier", multiplier);
 }
@@ -71,11 +88,38 @@ function showShopItems(items) {
 }
 
 elements["shop-button"].addEventListener("click", () => {
-  const open = elements.shop.hidden;
+  const open = !view.shopOpen;
+  view.shopOpen = open;
   elements.shop.hidden = !open;
   elements["shop-button"].textContent = open ? "Close shop" : "Shop";
   elements["shop-button"].setAttribute("aria-expanded", open);
-  window.wordScore.showShop(open);
+  window.wordScore.resize(view);
+});
+
+elements.minimize.addEventListener("click", () => {
+  view.minimized = !view.minimized;
+  document.body.classList.toggle("minimized", view.minimized);
+  const label = view.minimized ? "Open panel" : "Minimize";
+  elements.minimize.textContent = view.minimized ? "+" : "\u2212";
+  elements.minimize.title = label;
+  elements.minimize.setAttribute("aria-label", label);
+  window.wordScore.resize(view);
+});
+
+elements.close.addEventListener("click", () => window.wordScore.close());
+
+window.wordScore.getPopups().then((popups) => {
+  for (const { id, label, on } of popups) {
+    const row = document.createElement("label");
+    row.className = "switch";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("role", "switch");
+    input.checked = on;
+    input.addEventListener("change", () => window.wordScore.setPopup(id, input.checked));
+    row.append(label, input);
+    elements.popups.append(row);
+  }
 });
 
 const tabs = [...document.querySelectorAll("[role=tab]")];
