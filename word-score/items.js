@@ -16,7 +16,11 @@
 //   chips, multiplier  added
 //   times              multiplies the multiplier (in score: the final one)
 //   balance            sets chips and multiplier to their average
+//   balanceTimes       multiplies that average
 //   noPenalty          a wrong word does not lower the multiplier
+//
+// The game applies chips, multiplier and times once more for each extra copy, so
+// the functions are written for one copy. balanceTimes is used as it is.
 //
 // game.uses(id, max) counts how often an item worked in this round, and is false
 // once it reached max. game.memory keeps things between rounds until the app
@@ -343,10 +347,17 @@ module.exports = {
   // ---- Legendary ----
   plasma: {
     name: "Plasma",
-    description: "Press . to set chips and multiplier both to their average",
+    description:
+      "Press . to set chips and multiplier both to their average. Once per round, each extra copy makes them 10% bigger",
     tier: "legendary",
     sellPrice: 8000,
-    period: () => ({ balance: true }),
+    extraCopyShare: 0.1,
+    // Only once per round, or pressing . again and again would add up.
+    period: ({ game, item, id }) => {
+      const extra = game.items[id] - 1;
+      const bigger = extra > 0 && game.uses(id, 1);
+      return { balance: true, balanceTimes: bigger ? 1 + extra * item.extraCopyShare : 1 };
+    },
   },
   haikuMaster: {
     name: "Haiku Master",
@@ -380,7 +391,7 @@ module.exports = {
   },
   collector: {
     name: "The Collector",
-    description: "Every item you own makes the final multiplier 10% bigger",
+    description: "Every item you own, copies included, makes the final multiplier 10% bigger",
     tier: "legendary",
     sellPrice: 7500,
     share: 0.1,

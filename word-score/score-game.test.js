@@ -161,10 +161,10 @@ test("a period without Plasma only counts as typing", (t) => {
   assert.equal(events.at(-1).type, "typing");
 });
 
-test("a chest costs score, not points earned, and gives an item you don't own", (t) => {
-  // 0.69 picks the common tier, 0.99 its last item.
-  const rolls = [0.69, 0.99];
-  const [lucky, other] = idsOf("common").reverse();
+test("a chest costs score, not points earned, and gives an item", (t) => {
+  // 0.69 picks the common tier, 0 its first item.
+  const rolls = [0.69, 0];
+  const [other, lucky] = idsOf("common");
   const { game, events } = startGame(t, 260, { [lucky]: 1 }, () => rolls.shift());
   assert.equal(game.chestPrice(), 150);
   assert.equal(game.openChest(), true);
@@ -185,30 +185,53 @@ test("the odds decide the tier", (t) => {
   }
 });
 
-test("each owned item raises the price of the chest", (t) => {
-  const { game } = startGame(t, 0, own(allIds.slice(0, 2)));
+test("each owned copy raises the price of the chest", (t) => {
+  const { game } = startGame(t, 0, { [allIds[0]]: 2 });
   assert.equal(game.chestPrice(), 230);
   game.sell(allIds[0]);
   assert.equal(game.chestPrice(), 150);
 });
 
-test("opening chests until it is empty gives every item once", (t) => {
-  const { game, events } = startGame(t, 1e12);
-  for (let i = 0; i < allIds.length; i += 1) {
+test("a chest can give the same item again and is never empty", (t) => {
+  const { game, events } = startGame(t, 1e15, own(allIds), () => 0);
+  game.settings = { ...settings, chest: { ...settings.chest, priceGrowth: 1 } };
+  const [first] = idsOf("common");
+  for (let copies = 2; copies <= 50; copies += 1) {
     assert.equal(game.openChest(), true);
+    assert.deepEqual([events.at(-1).item.id, events.at(-1).item.count], [first, copies]);
   }
-  assert.deepEqual(Object.keys(game.items).sort(), [...allIds].sort());
-  assert.equal(events.length, allIds.length);
-  assert.equal(game.openChest(), false);
-  const { soldOut, canOpen, odds } = game.shop();
-  assert.deepEqual([soldOut, canOpen, odds], [true, false, {}]);
+  assert.equal(game.shop().items.find(({ id }) => id === first).count, 50);
 });
 
-test("a finished tier shares its chance out among the others", (t) => {
-  const { game } = startGame(t, 0, own(idsOf("common")));
-  const { common, rare, legendary } = game.chestOdds();
-  assert.equal(common, undefined);
-  assert.ok(Math.abs(rare - 2 / 3) < 1e-9 && Math.abs(legendary - 1 / 3) < 1e-9);
+test("selling takes one copy at a time", (t) => {
+  const { game } = startGame(t, 0, { even: 2 });
+  assert.equal(game.sell("even"), true);
+  assert.deepEqual(game.items, { even: 1 });
+  assert.equal(game.sell("even"), true);
+  assert.deepEqual(game.items, {});
+  assert.equal(game.sell("even"), false);
+  assert.equal(game.score, 2 * settings.items.even.sellPrice);
+});
+
+test("huge rounds and scores stay exact numbers", (t) => {
+  const { game } = startGame(t, 0, own(allIds));
+  for (const id of allIds) {
+    game.items[id] = 1e6;
+  }
+  const traits = {
+    vowels: 2, syllables: 1, doubleLetter: true, rareLetter: true,
+    palindrome: true, alliterates: true, chains: true, rhymes: true, mark: "!",
+  };
+  for (let i = 0; i < 100; i += 1) {
+    game.wordFinished(8, true, true, traits);
+    game.periodPressed();
+  }
+  t.mock.timers.tick(3000);
+  assert.equal(game.score, Number.MAX_SAFE_INTEGER);
+  assert.equal(game.earned, Number.MAX_SAFE_INTEGER);
+  assert.ok(game.rounds.every(Number.isSafeInteger));
+  game.sell("even");
+  assert.equal(game.score, Number.MAX_SAFE_INTEGER);
 });
 
 test("a chest that costs too much stays closed", (t) => {
@@ -230,29 +253,16 @@ test("selling adds to the score but not to the points earned, and removes the it
 });
 
 test("with the real prices, opening chests to sell the items always loses score", (t) => {
-  const tiers = Object.keys(gameSettings.chest.odds);
-  // The items left are worth the most when you own the cheapest of each tier.
-  const cheapestFirst = (tier) =>
-    idsOf(tier).sort((a, b) => settings.items[a].sellPrice - settings.items[b].sellPrice);
   const { game } = startGame(t);
   game.settings = gameSettings;
-  const check = (owned, [tier, ...later]) => {
-    if (tier) {
-      const ids = cheapestFirst(tier);
-      for (let count = 0; count <= ids.length; count += 1) {
-        check([...owned, ...ids.slice(0, count)], later);
-      }
-      return;
-    }
-    game.items = own(owned);
-    let value = 0;
-    for (const [left, chance] of Object.entries(game.chestOdds())) {
-      const prices = game.itemsLeft(left).map((id) => settings.items[id].sellPrice);
-      value += (chance * prices.reduce((sum, price) => sum + price, 0)) / prices.length;
-    }
-    assert.ok(value < game.chestPrice(), `${owned.length} items: ${value} >= ${game.chestPrice()}`);
-  };
-  check([], tiers);
+  let value = 0;
+  for (const [tier, chance] of Object.entries(game.chestOdds())) {
+    const prices = idsOf(tier).map((id) => settings.items[id].sellPrice);
+    value += (chance * prices.reduce((sum, price) => sum + price, 0)) / prices.length;
+  }
+  // The first chest is the cheapest one.
+  assert.ok(gameSettings.chest.priceGrowth >= 1);
+  assert.ok(value < game.chestPrice(), `${value} >= ${game.chestPrice()}`);
 });
 
 test("the fire needs a few rounds, then a round worth over 5 times their average", (t) => {

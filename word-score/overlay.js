@@ -90,18 +90,16 @@ const tierName = (tier) => tier[0].toUpperCase() + tier.slice(1);
 // Rounded, but never 0% for something that can happen.
 const percent = (chance) => `${Math.max(1, Math.round(chance * 100))}%`;
 
-function showShop({ price, odds, soldOut, canOpen, items, itemCount }) {
+function showShop({ price, odds, canOpen, items, itemCount }) {
   elements.odds.replaceChildren(
-    ...(soldOut
-      ? ["You found every item!"]
-      : Object.entries(odds).map(([tier, chance]) =>
-          create("span", `odds ${tier}`, `${tierName(tier)} ${percent(chance)}`),
-        )),
+    ...Object.entries(odds).map(([tier, chance]) =>
+      create("span", `odds ${tier}`, `${tierName(tier)} ${percent(chance)}`),
+    ),
   );
   const button = elements["open-chest"];
-  button.textContent = soldOut ? "Empty" : shortNumber(price, 1e6);
+  button.textContent = shortNumber(price, 1e6);
   button.disabled = !canOpen;
-  button.setAttribute("aria-label", soldOut ? "No items left" : `Open a chest for ${formatted(price)} points`);
+  button.setAttribute("aria-label", `Open a chest for ${formatted(price)} points`);
   elements["item-count"].textContent = `${items.length} / ${itemCount}`;
   showItems(items);
 }
@@ -160,7 +158,7 @@ function showItems(items) {
   if (!items.some(({ id }) => id === selectedItem)) {
     selectedItem = undefined;
   }
-  const state = [selectedItem, ...items.map(({ id }) => id)].join();
+  const state = [selectedItem, ...items.map(({ id, count }) => `${id} ${count}`)].join();
   if (state === shownItems) {
     return;
   }
@@ -171,9 +169,12 @@ function showItems(items) {
     ...sorted.map((item) => {
       const button = create("button", `item ${item.tier}`);
       button.append(createSprite(item.id));
+      if (item.count > 1) {
+        button.append(create("span", "count", `×${shortNumber(item.count, 1000)}`));
+      }
       button.id = `item-${item.id}`;
       button.title = item.name;
-      button.setAttribute("aria-label", item.name);
+      button.setAttribute("aria-label", item.count > 1 ? `${item.name}, ${item.count} copies` : item.name);
       button.setAttribute("aria-pressed", item.id === selectedItem);
       button.addEventListener("click", () => {
         selectedItem = item.id;
@@ -191,7 +192,8 @@ function showItems(items) {
   }
   const row = create("div", `row ${item.tier}`);
   const name = create("div", "name", item.name);
-  name.append(create("span", "tier", tierName(item.tier)));
+  const copies = item.count > 1 ? ` ×${formatted(item.count)}` : "";
+  name.append(create("span", "tier", tierName(item.tier) + copies));
   row.append(
     createSprite(item.id),
     name,
