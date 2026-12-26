@@ -2,7 +2,12 @@ import unittest
 from unittest.mock import patch
 
 from src import input_recorder
-from src.input_recorder import is_scroll_message, next_click_count
+from src.input_recorder import (
+    MODIFIER_KEY_CODES,
+    get_key_activity_type,
+    is_scroll_message,
+    next_click_count,
+)
 
 
 class ClickCountTests(unittest.TestCase):
@@ -44,6 +49,37 @@ class KeyboardPositionTests(unittest.TestCase):
             patch.object(input_recorder.win32api, "GetCursorPos", return_value=(10, 20)),
         ):
             self.assertEqual(input_recorder.get_keyboard_position(), (10, 20))
+
+
+class KeyboardActivityTests(unittest.TestCase):
+    def test_modifier_keys_do_not_count_as_key_presses(self):
+        self.assertIsNone(
+            get_key_activity_type(input_recorder.win32con.VK_LWIN, set())
+        )
+        self.assertIsNone(
+            get_key_activity_type(input_recorder.win32con.VK_RCONTROL, set())
+        )
+
+    def test_shortcut_key_is_reported_as_hotkey(self):
+        self.assertEqual(
+            get_key_activity_type(
+                ord("C"),
+                {input_recorder.win32con.VK_LCONTROL},
+            ),
+            "hotkey",
+        )
+
+    def test_shifted_typing_remains_a_regular_key_press(self):
+        self.assertEqual(
+            get_key_activity_type(
+                ord("A"),
+                {input_recorder.win32con.VK_LSHIFT},
+            ),
+            "key_press",
+        )
+
+    def test_all_modifier_codes_are_excluded_from_regular_key_polling(self):
+        self.assertTrue(MODIFIER_KEY_CODES.isdisjoint(input_recorder.KEY_CODES))
 
 
 if __name__ == "__main__":

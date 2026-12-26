@@ -76,6 +76,7 @@ test("renders activity rewards with their labels and XP", () => {
       x: 400,
       y: 300,
     },
+    { type: "hotkey", label: "HOTKEY", xp: 5, x: 200, y: 200 },
   ]) {
     activityRewardHandler(reward);
   }
@@ -87,10 +88,18 @@ test("renders activity rewards with their labels and XP", () => {
     y: 200,
   });
 
-  assert.equal(rendered.length, 6);
+  assert.equal(rendered.length, 7);
   assert.deepEqual(
     rendered.map((toast) => toast.children[2].textContent),
-    ["TYPING", "TYPING", "SCROLL", "WINDOW SWITCH", "LEVEL UP!", "CLICK!"],
+    [
+      "TYPING",
+      "TYPING",
+      "SCROLL",
+      "WINDOW SWITCH",
+      "LEVEL UP!",
+      "HOTKEY",
+      "CLICK!",
+    ],
   );
   assert.deepEqual(
     rendered.map((toast) =>
@@ -102,6 +111,7 @@ test("renders activity rewards with their labels and XP", () => {
       "+2 XP",
       "+5 XP",
       "LEVEL 1 - 100 XP",
+      "+5 XP",
       undefined,
     ],
   );
@@ -112,16 +122,30 @@ test("renders activity rewards with their labels and XP", () => {
       ["225px", "175px"],
       ["200px", "200px"],
       ["200px", "200px"],
-      ["400px", "300px"],
+      ["0", "0"],
+      ["200px", "200px"],
       ["200px", "200px"],
     ],
   );
-  assert.equal(
-    rendered[2].style.properties["--flow-transform-4"],
-    "translate(calc(-50% + 0px), calc(-100% + 38px))",
+  assert.equal(rendered[0].className, "celebration typing typing-palette-0");
+  assert.equal(rendered[1].className, "celebration typing typing-palette-1");
+  assert.equal(rendered[2].className, "celebration scroll");
+  assert.equal(rendered[2].style.properties["--scroll-shift-x"], "0px");
+  assert.equal(rendered[2].style.properties["--scroll-shift-y"], "64px");
+  assert.deepEqual(
+    rendered[2].children[0].children.map((arrow) => arrow.textContent),
+    ["↓", "↓", "↓"],
   );
-  assert.equal(rendered[4].children[0].children.length, 3);
-  assert.equal(rendered[4].children[0].children[0].children.length, 18);
-  assert.equal(rendered[5].className, "celebration click");
-  assert.equal(rendered[5].children.length, 3);
+  assert.equal(rendered[4].className, "celebration milestone");
+  assert.equal(rendered[4].children[0].children.length, 6);
+  assert.equal(rendered[4].children[0].children[0].children.length, 32);
+  assert.equal(
+    rendered[4].children[0].children[5].style.properties["--firework-delay"],
+    "3250ms",
+  );
+  assert.equal(rendered[4].children[1].className, "milestone-banner");
+  assert.equal(rendered[5].className, "celebration hotkey");
+  assert.equal(rendered[5].children.length, 4);
+  assert.equal(rendered[6].className, "celebration click");
+  assert.equal(rendered[6].children.length, 3);
 });

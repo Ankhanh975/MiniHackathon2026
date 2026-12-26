@@ -5,6 +5,12 @@ const activityRewards = {
     xp: 1,
     cooldownMs: 0,
   },
+  hotkey: {
+    type: "hotkey",
+    label: "HOTKEY",
+    xp: 5,
+    cooldownMs: 0,
+  },
   scroll: {
     type: "scroll",
     label: "SCROLL",

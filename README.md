@@ -8,7 +8,7 @@ The overlay follows the active application window, stays on top, and lets mouse 
 
 - Single left-clicks show a pop-up without XP; left-click combos trigger animated XP rewards.
 - Double-click: **10 XP**; triple-click: **25 XP**; each additional click adds **15 XP**.
-- Typing: **1 XP per key press**, batched into pop-ups every 150 ms near the text caret (falling back to the mouse position when the app doesn't expose one); scrolling: **2 XP** at most once every 350 ms; switching windows: **5 XP**.
+- Typing: **1 XP per key press**, batched into pop-ups every 150 ms near the text caret (falling back to the mouse position when the app doesn't expose one); modifier-only presses don't count, and shortcut key presses with Ctrl, Alt, or Windows earn a separate **5 XP HOTKEY** pop-up; scrolling: **2 XP** at most once every 350 ms; switching windows: **5 XP**.
 - Fireworks celebrate each **100 XP** level milestone earned during an app run.
 - Transparent, click-through overlay that follows the active window.
 - Python input recorder using `win32api` to detect global mouse, keyboard, and scroll activity.

@@ -278,6 +278,11 @@ function handleInputRecorderEvent(event) {
     return;
   }
 
+  if (event.type === "hotkey") {
+    handleActivityReward("hotkey", event);
+    return;
+  }
+
   if (event.type === "scroll") {
     handleActivityReward("scroll", event);
     return;

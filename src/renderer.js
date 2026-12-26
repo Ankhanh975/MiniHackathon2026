@@ -1,9 +1,10 @@
 const celebrationLayer = document.getElementById("celebrations");
-const scrollFlowOffsets = {
-  up: [[0, 6], [0, -25], [0, -15], [0, -20], [0, -38]],
-  down: [[0, -6], [0, 25], [0, 15], [0, 20], [0, 38]],
-  left: [[6, 0], [-25, 0], [-15, 0], [-20, 0], [-38, 0]],
-  right: [[-6, 0], [25, 0], [15, 0], [20, 0], [38, 0]],
+let typingPaletteIndex = 0;
+const scrollDirections = {
+  up: { arrow: "↑", x: 0, y: -64 },
+  down: { arrow: "↓", x: 0, y: 64 },
+  left: { arrow: "←", x: -64, y: 0 },
+  right: { arrow: "→", x: 64, y: 0 },
 };
 const celebrationContent = {
   double: { label: "DOUBLE!", sparkles: "✦ ✦", className: "double" },
@@ -11,7 +12,8 @@ const celebrationContent = {
   combo: { sparkles: "✦ ✧ ✦ ✧ ✦", className: "combo" },
   click: { label: "CLICK!", sparkles: "✦", className: "click" },
   typing: { label: "TYPING", sparkles: "✦ ✧ ✦", className: "typing" },
-  scroll: { label: "SCROLL", sparkles: "✦ ✧ ✦", className: "scroll" },
+  hotkey: { label: "HOTKEY", sparkles: "✦ ✧ ✦", className: "hotkey" },
+  scroll: { label: "SCROLL", sparkles: "", className: "scroll" },
   milestone: { label: "LEVEL UP!", sparkles: "✦ ✦ ✦ ✦", className: "milestone" },
   window_switch: {
     label: "WINDOW SWITCH",
@@ -28,53 +30,67 @@ function showCelebration(celebration) {
 
   const toast = document.createElement("div");
   toast.className = `celebration ${content.className}`;
-  const x =
-    celebration.type === "typing"
-      ? getRandomNearbyCoordinate(celebration.x, window.innerWidth, 100)
-      : celebration.x;
-  const y =
-    celebration.type === "typing"
-      ? getRandomNearbyCoordinate(celebration.y, window.innerHeight, 84)
-      : celebration.y;
-  toast.style.left = `${Math.max(100, Math.min(window.innerWidth - 100, x))}px`;
-  toast.style.top = `${Math.max(84, y)}px`;
-
-  if (celebration.type === "scroll") {
-    const offsets = scrollFlowOffsets[celebration.direction];
-    if (offsets) {
-      offsets.forEach(([offsetX, offsetY], index) => {
-        toast.style.setProperty(
-          `--flow-transform-${index}`,
-          `translate(calc(-50% + ${offsetX}px), calc(-100% + ${offsetY}px))`,
-        );
-      });
-    }
+  if (celebration.type === "milestone") {
+    toast.style.left = "0";
+    toast.style.top = "0";
+  } else {
+    const x =
+      celebration.type === "typing"
+        ? getRandomNearbyCoordinate(celebration.x, window.innerWidth, 100)
+        : celebration.x;
+    const y =
+      celebration.type === "typing"
+        ? getRandomNearbyCoordinate(celebration.y, window.innerHeight, 84)
+        : celebration.y;
+    toast.style.left = `${Math.max(100, Math.min(window.innerWidth - 100, x))}px`;
+    toast.style.top = `${Math.max(84, y)}px`;
+  }
+  if (celebration.type === "typing") {
+    toast.className += ` typing-palette-${typingPaletteIndex % 4}`;
+    typingPaletteIndex += 1;
   }
 
   const particles = document.createElement("span");
   particles.className = "particles";
-  if (celebration.type === "milestone") {
+  if (celebration.type === "scroll") {
+    const direction = scrollDirections[celebration.direction];
+    if (direction) {
+      toast.style.setProperty("--scroll-shift-x", `${direction.x}px`);
+      toast.style.setProperty("--scroll-shift-y", `${direction.y}px`);
+      particles.className = "scroll-trail";
+      for (let index = 0; index < 3; index += 1) {
+        const arrow = document.createElement("span");
+        arrow.className = "scroll-arrow";
+        arrow.textContent = direction.arrow;
+        arrow.style.setProperty("--arrow-delay", `${index * 90}ms`);
+        particles.append(arrow);
+      }
+    }
+  } else if (celebration.type === "milestone") {
     for (const [index, position] of [
-      ["20%", "35%"],
-      ["50%", "0%"],
-      ["80%", "35%"],
+      ["12%", "18%"],
+      ["50%", "14%"],
+      ["88%", "24%"],
+      ["24%", "58%"],
+      ["74%", "55%"],
+      ["45%", "84%"],
     ].entries()) {
       const firework = document.createElement("span");
       firework.className = "firework";
       firework.style.left = position[0];
       firework.style.top = position[1];
-      firework.style.setProperty("--firework-delay", `${index * 120}ms`);
+      firework.style.setProperty("--firework-delay", `${index * 650}ms`);
 
-      for (let particleIndex = 0; particleIndex < 18; particleIndex += 1) {
+      for (let particleIndex = 0; particleIndex < 32; particleIndex += 1) {
         const particle = document.createElement("span");
         particle.className = "particle";
         particle.style.setProperty(
           "--particle-angle",
-          `${particleIndex * 20}deg`,
+          `${particleIndex * 11.25}deg`,
         );
         particle.style.setProperty(
           "--particle-distance",
-          `${55 + (particleIndex % 4) * 12}px`,
+          `${110 + (particleIndex % 5) * 24}px`,
         );
         firework.append(particle);
       }
@@ -98,7 +114,17 @@ function showCelebration(celebration) {
   label.className = "label";
   label.textContent = celebration.label || content.label || `${celebration.clicks}X COMBO!`;
 
-  const toastChildren = [particles, sparkles, label];
+  const toastChildren = [particles];
+  const celebrationContentElement =
+    celebration.type === "milestone"
+      ? document.createElement("span")
+      : undefined;
+  if (celebrationContentElement) {
+    celebrationContentElement.className = "milestone-banner";
+    celebrationContentElement.append(sparkles, label);
+  } else {
+    toastChildren.push(sparkles, label);
+  }
   if (celebration.type === "milestone" || celebration.xp > 0) {
     const points = document.createElement("span");
     points.className = "points";
@@ -106,9 +132,16 @@ function showCelebration(celebration) {
       celebration.type === "milestone"
         ? `LEVEL ${celebration.level} - ${celebration.xp} XP`
         : `+${celebration.xp} XP`;
-    toastChildren.push(points);
+    if (celebrationContentElement) {
+      celebrationContentElement.append(points);
+    } else {
+      toastChildren.push(points);
+    }
   }
 
+  if (celebrationContentElement) {
+    toastChildren.push(celebrationContentElement);
+  }
   toast.append(...toastChildren);
   toast.addEventListener("animationend", () => toast.remove(), { once: true });
   celebrationLayer.append(toast);

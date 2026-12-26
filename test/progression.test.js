@@ -13,6 +13,12 @@ test("returns XP rewards for typing, scrolling, and switching windows", () => {
     xp: 1,
     cooldownMs: 0,
   });
+  assert.deepEqual(getActivityReward("hotkey"), {
+    type: "hotkey",
+    label: "HOTKEY",
+    xp: 5,
+    cooldownMs: 0,
+  });
   assert.deepEqual(getActivityReward("scroll"), {
     type: "scroll",
     label: "SCROLL",
