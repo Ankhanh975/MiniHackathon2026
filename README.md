@@ -5,7 +5,7 @@ Two separate Windows desktop overlays that make everyday computer use feel like 
 | App | What it does | Folder | Start it with |
 | --- | --- | --- | --- |
 | **Word Score** | Each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score. | `word-score` | `npm start` |
-| **Click Gold** | Clicks, typing, hotkeys, scrolling and switching windows earn gold, with pop-ups and a session panel. | `src` | `npm run start:gold` |
+| **Click Gold** | Clicks, typing, hotkeys, scrolling and switching windows earn gold, shown in pop-ups. | `src` | `npm run start:gold` |
 
 Their READMEs have the details: [Word Score](word-score/README.md) and [Click Gold](src/README.md).
 
