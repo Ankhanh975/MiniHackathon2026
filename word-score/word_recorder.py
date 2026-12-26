@@ -1,8 +1,10 @@
 """Reports the length of each word typed in any app on Windows.
 
 The current word is kept in memory only until it is checked against a local
-dictionary. Its length, whether it was found, and period presses (for the Plasma
-item) are reported to the app. The text itself is never reported or saved.
+dictionary. The words of the current round are also kept in memory, to notice
+repeated words. Each word's length, whether it was found or repeated, and period
+presses (for the Plasma item) are reported to the app. The text itself is never
+reported or saved.
 """
 
 import ctypes
@@ -46,12 +48,16 @@ PUNCTUATION_KEYS = {
     0xE2: ("\\", "|"),
 }
 ENGLISH_WORDS = frozenset(word.lower() for word in cmudict.words())
+NUMBER_PAD = "0123456789*+,-./"  # from key 0x60
 WORD_BOUNDARY_PUNCTUATION = ".,!?;:\"'()[]{}"
 
 
+def without_punctuation(word):
+    return word.strip(WORD_BOUNDARY_PUNCTUATION).lower()
+
+
 def is_english_word(word):
-    candidate = word.strip(WORD_BOUNDARY_PUNCTUATION).lower()
-    return bool(candidate) and candidate in ENGLISH_WORDS
+    return without_punctuation(word) in ENGLISH_WORDS
 
 
 class WordTracker:
@@ -60,7 +66,23 @@ class WordTracker:
     def __init__(self):
         self.length = 0
         self.word = ""
+        self.round_words = set()
         self.held_keys = set()
+
+    def start_round(self):
+        self.round_words = set()
+
+    def finish_word(self, length):
+        """Returns the length, and whether the word is in the dictionary and
+        was already typed in this round."""
+        word, self.word, self.length = self.word, "", 0
+        if not length:
+            return None
+        text = without_punctuation(word)
+        repeated = text in self.round_words
+        if text:
+            self.round_words.add(text)
+        return length, is_english_word(word), repeated
 
     def is_period(self, key, shortcut=False, shifted=False):
         """Call before press(), so that holding the key down counts once."""
@@ -68,8 +90,11 @@ class WordTracker:
             return False
         return key == VK_DECIMAL or (key == VK_OEM_PERIOD and not shifted)
 
-    def press(self, key, shortcut=False, shifted=False):
-        """Returns the finished word's length and dictionary validity."""
+    def press(self, key, shortcut=False, shifted=False, sent_character="\0"):
+        """Returns the result of finish_word() when this key ends a word.
+
+        sent_character is what a VK_PACKET key stands for.
+        """
         period = self.is_period(key, shortcut, shifted)
         repeated = key in self.held_keys
         self.held_keys.add(key)
@@ -81,10 +106,7 @@ class WordTracker:
         elif period:
             # The period is the last character of the word. Without a word
             # before it, as in "...", it counts for nothing.
-            length, self.length = self.length, 0
-            word, self.word = self.word, ""
-            if length:
-                return length + 1, is_english_word(word)
+            return self.finish_word(self.length + 1 if self.length else 0)
         elif key in (VK_DECIMAL, VK_OEM_PERIOD) and repeated:
             pass
         elif key in CHARACTER_KEYS:
@@ -96,7 +118,9 @@ class WordTracker:
                 elif key in PUNCTUATION_KEYS:
                     self.word += PUNCTUATION_KEYS[key][int(shifted)]
                 elif key == VK_PACKET:
-                    self.word += "\0"
+                    self.word += sent_character
+                elif 0x60 <= key < 0x70:
+                    self.word += NUMBER_PAD[key - 0x60]
                 else:
                     self.word += chr(key)
         elif key == VK_BACK:
@@ -105,10 +129,10 @@ class WordTracker:
         else:
             # Space finishes the word. Enter, Tab, arrows and the rest drop it,
             # which also keeps the length of a password off the screen.
-            length, self.length = self.length, 0
-            word, self.word = self.word, ""
-            if key == VK_SPACE and length:
-                return length, is_english_word(word)
+            if key == VK_SPACE:
+                return self.finish_word(self.length)
+            self.length = 0
+            self.word = ""
         return None
 
     def release(self, key):
@@ -120,13 +144,15 @@ def emit(event):
     sys.stdout.flush()
 
 
-def exit_with_overlay():
-    # The overlay holds this pipe open. When it closes or crashes, stop listening.
-    sys.stdin.buffer.read()
+def follow_overlay(tracker):
+    # The overlay sends a line each time a round ends. It holds this pipe open,
+    # so when it closes or crashes, stop listening.
+    for _ in sys.stdin.buffer:
+        tracker.start_round()
     os._exit(0)
 
 
-def record_words():
+def record_words(tracker):
     class KeyboardEvent(ctypes.Structure):
         _fields_ = [
             ("vkCode", wintypes.DWORD),
@@ -154,7 +180,6 @@ def record_words():
     kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
     kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
-    tracker = WordTracker()
     active_window = None
 
     def is_down(key):
@@ -174,7 +199,8 @@ def record_words():
         if code < 0 or (result and message in (WM_KEYDOWN, WM_SYSKEYDOWN)):
             return result
 
-        key = ctypes.cast(data, ctypes.POINTER(KeyboardEvent)).contents.vkCode
+        event = ctypes.cast(data, ctypes.POINTER(KeyboardEvent)).contents
+        key = event.vkCode
         if message in (WM_KEYUP, WM_SYSKEYUP):
             tracker.release(key)
         elif message in (WM_KEYDOWN, WM_SYSKEYDOWN):
@@ -186,10 +212,17 @@ def record_words():
             shortcut = is_shortcut()
             shifted = is_down(VK_SHIFT) or is_down(0xA0) or is_down(0xA1)
             period = tracker.is_period(key, shortcut, shifted)
-            word = tracker.press(key, shortcut, shifted)
+            word = tracker.press(
+                key, shortcut, shifted, chr(event.scanCode & 0xFFFF)
+            )
             if word:
-                length, valid = word
-                emit({"type": "word", "length": length, "valid": valid})
+                length, valid, repeated = word
+                emit({
+                    "type": "word",
+                    "length": length,
+                    "valid": valid,
+                    "repeated": repeated,
+                })
             # After the word, so that Plasma balances the whole sentence.
             if period:
                 emit({"type": "period"})
@@ -210,5 +243,6 @@ def record_words():
 
 
 if __name__ == "__main__":
-    threading.Thread(target=exit_with_overlay, daemon=True).start()
-    record_words()
+    word_tracker = WordTracker()
+    threading.Thread(target=follow_overlay, args=(word_tracker,), daemon=True).start()
+    record_words(word_tracker)

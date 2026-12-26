@@ -11,6 +11,9 @@ const settings = {
     streak: { price: 500, maxLevel: 1, step: 0.1, maxStep: 1 },
     plasma: { price: 1000, maxLevel: 1 },
     even: { price: 300, maxLevel: 1, everyWords: 2, multiplier: 1 },
+    stuntman: { price: 40000, maxLevel: 1, chips: 250 },
+    doppelganger: { price: 5000, maxLevel: 1, multiplier: 1 },
+    doomScroller: { price: 2000, maxLevel: 1, minWords: 10, multiplier: 10 },
   },
 };
 
@@ -181,4 +184,64 @@ test("the fire needs a few rounds, then a round worth over 5 times their average
   game.wordFinished(10);
   t.mock.timers.tick(3000);
   assert.deepEqual(game.rounds, [10, 10, 51, 10]);
+});
+
+test("Stuntman adds 250 chips when the round is scored", (t) => {
+  const { game, events } = startGame(t, 0, { stuntman: 1, even: 1 });
+  typeWords(game, 2);
+  assert.equal(game.chips, 10);
+  t.mock.timers.tick(3000);
+  assert.deepEqual([game.score, game.chips], [520, 0]);
+  assert.equal(events.at(-1).finalChips, 260);
+});
+
+test("the fire counts Stuntman's chips", (t) => {
+  const { game, events } = startGame(t, 0, { stuntman: 1 });
+  game.rounds = [50, 50, 50];
+  game.wordFinished(1);
+  assert.equal(events.at(-1).onFire, true);
+});
+
+test("Doppelganger adds 1 to the multiplier for a repeated dictionary word", (t) => {
+  const { game } = startGame(t, 0, { doppelganger: 1 });
+  game.wordFinished(5, true, false);
+  assert.equal(game.multiplier, 1);
+  game.wordFinished(5, true, true);
+  game.wordFinished(5, true, true);
+  assert.equal(game.multiplier, 3);
+  game.wordFinished(5, false, true);
+  assert.equal(game.multiplier, 1);
+});
+
+test("repeated words do nothing without Doppelganger", (t) => {
+  const { game } = startGame(t);
+  game.wordFinished(5, true, true);
+  assert.equal(game.multiplier, 1);
+});
+
+test("Doom scroller adds 10 once per round, after 10 words", (t) => {
+  const { game } = startGame(t, 0, { doomScroller: 1 });
+  typeWords(game, 9);
+  game.scrolled();
+  assert.equal(game.multiplier, 1);
+  game.wordFinished(5, false);
+  game.scrolled();
+  game.scrolled();
+  assert.equal(game.multiplier, 11);
+  t.mock.timers.tick(3000);
+  assert.equal(game.score, 550);
+  game.scrolled();
+  assert.equal(game.multiplier, 1);
+  typeWords(game, 10);
+  game.scrolled();
+  assert.equal(game.multiplier, 11);
+});
+
+test("scrolling does nothing without Doom scroller and does not restart the pause", (t) => {
+  const { game } = startGame(t);
+  typeWords(game, 10);
+  t.mock.timers.tick(2000);
+  game.scrolled();
+  t.mock.timers.tick(1000);
+  assert.equal(game.score, 50);
 });

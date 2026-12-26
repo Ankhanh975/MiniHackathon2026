@@ -133,7 +133,7 @@ button {
 }
 
 #shop {
-  height: 304px;
+  height: 424px;
   padding: 8px;
   border-radius: 10px;
   background: #151929;
@@ -159,15 +159,21 @@ button {
 
 #items {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+  /* Scrolls if more items are added than fit. */
+  max-height: 372px;
+  scrollbar-color: #4c5580 transparent;
+  scrollbar-width: thin;
+  overflow-y: auto;
 }
 
 .item {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  height: 58px;
-  padding: 4px 8px;
+  column-gap: 8px;
+  min-height: 48px;
+  padding: 3px 8px;
   border-radius: 8px;
   background: #262c47;
 }
@@ -177,14 +183,15 @@ button {
 }
 
 .item-description {
-  grid-column: 1 / -1;
   color: #b9c0dc;
   font-family: "Segoe UI", sans-serif;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 14px;
   font-weight: 600;
 }
 
 .item button {
+  grid-area: 1 / 2 / 3;
   min-width: 72px;
   height: 26px;
   background: #23804a;

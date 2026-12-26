@@ -10,7 +10,7 @@ const { ScoreGame } = require("./score-game");
 const settings = require("./settings");
 
 const WINDOW = { width: 300, height: 268, margin: 16 };
-const SHOP_HEIGHT = 312;
+const SHOP_HEIGHT = 432;
 const MINIMIZED = { width: 190, height: 48 };
 
 let panel;
@@ -133,13 +133,16 @@ function startRecorder(game) {
   readline.createInterface({ input: recorder.stdout }).on("line", (line) => {
     const event = JSON.parse(line);
     if (event.type === "word") {
-      game.wordFinished(event.length, event.valid);
+      game.wordFinished(event.length, event.valid, event.repeated);
     } else if (event.type === "period") {
       game.periodPressed();
     } else if (event.type === "key") {
       game.keyPressed();
     }
   });
+
+  // If the detector stops, its close event reports it.
+  recorder.stdin.on("error", () => {});
 
   let errors = "";
   recorder.stderr.on("data", (chunk) => {
@@ -177,6 +180,9 @@ async function startWordPanel({ onScoreRaised }) {
         pauseMs: settings.pauseMs,
         shop: game.shopItems(),
       });
+      if (event.type === "scored" || event.type === "reset") {
+        recorder?.stdin.write("round ended\n");
+      }
       // Levels follow the points earned, so buying never lowers them.
       if (earned > savedEarned) {
         onScoreRaised(savedEarned, earned);

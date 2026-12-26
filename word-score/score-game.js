@@ -15,7 +15,10 @@ class ScoreGame {
   startRound() {
     this.chips = 0;
     this.multiplier = this.settings.startingMultiplier;
+    // Words in a row for Streak and Even#, and all words for Doom scroller.
     this.words = 0;
+    this.roundWords = 0;
+    this.doomScrolled = false;
   }
 
   // Any key press counts as typing, so a long word is not cut off by the pause.
@@ -28,8 +31,11 @@ class ScoreGame {
 
   // valid means that the word is in the dictionary. Any other word still adds
   // chips, but ends the streak and puts the multiplier back to its start.
-  wordFinished(length, valid = true) {
-    const { hands, streak, even } = this.settings.shop;
+  // repeated means that it was already typed in this round.
+  wordFinished(length, valid = true, repeated = false) {
+    const { hands, streak, even, doppelganger } = this.settings.shop;
+    const doubled = valid && repeated && this.level("doppelganger") > 0;
+    this.roundWords += 1;
     const points = length + this.level("hands") * hands.chipsPerWord;
     this.chips = roundToCents(this.chips + points);
 
@@ -42,6 +48,9 @@ class ScoreGame {
       if (this.level("even") && this.words % even.everyWords === 0) {
         raise += even.multiplier;
       }
+      if (doubled) {
+        raise += doppelganger.multiplier;
+      }
       this.multiplier = roundToCents(this.multiplier + raise);
     } else {
       this.words = 0;
@@ -49,7 +58,18 @@ class ScoreGame {
     }
 
     this.restartPause();
-    this.report("word", { points, valid });
+    this.report("word", { points, valid, doubled });
+  }
+
+  // Doom scroller works once per round. Scrolling does not restart the pause.
+  scrolled() {
+    const { minWords, multiplier } = this.settings.shop.doomScroller;
+    if (this.doomScrolled || this.roundWords < minWords || !this.level("doomScroller")) {
+      return;
+    }
+    this.doomScrolled = true;
+    this.multiplier = roundToCents(this.multiplier + multiplier);
+    this.report("doom-scrolled", { points: multiplier });
   }
 
   periodPressed() {
@@ -69,12 +89,25 @@ class ScoreGame {
     this.pauseTimer = setTimeout(() => this.scoreRound(), this.settings.pauseMs);
   }
 
+  // The chips that are scored, with Stuntman's chips added.
+  finalChips() {
+    if (this.chips === 0 || !this.level("stuntman")) {
+      return this.chips;
+    }
+    return roundToCents(this.chips + this.settings.shop.stuntman.chips);
+  }
+
+  roundPoints() {
+    return Math.round(this.finalChips() * this.multiplier);
+  }
+
   scoreRound() {
-    const points = Math.round(this.chips * this.multiplier);
+    const finalChips = this.finalChips();
+    const points = this.roundPoints();
     this.earn(points);
     this.rounds = [...this.rounds, points].slice(-this.settings.fire.averageRounds);
     this.startRound();
-    this.report("scored", { points });
+    this.report("scored", { points, finalChips });
   }
 
   // Adds points straight to the score and leaves the current round alone.
@@ -95,7 +128,7 @@ class ScoreGame {
       return false;
     }
     const total = this.rounds.reduce((sum, points) => sum + points, 0);
-    return this.chips * this.multiplier > timesAverage * (total / this.rounds.length);
+    return this.roundPoints() > timesAverage * (total / this.rounds.length);
   }
 
   level(id) {

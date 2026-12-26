@@ -19,6 +19,9 @@ Click **Shop** in the panel to spend your score. Items are kept when you close t
 | Streak | The first word in a row adds 0.1 to the multiplier, the second 0.2, and so on, up to 1 per word. A pause ends the streak. | 20,000 |
 | Plasma | Pressing `.` sets chips and multiplier both to their average | 100,000 |
 | Even# | 1 more multiplier for every 2 words | 3,000 |
+| Stuntman | 250 more chips when the round is scored, before the multiplication | 40,000 |
+| Doppelganger | 1 more multiplier each time you type a word that you already typed in the same round | 5,000 |
+| Doom scroller | 10 more multiplier when you scroll after writing at least 10 words, once per round. Scroll before the pause ends the round. | 2,000 |
 
 The word before the `.` is added first, so Plasma balances the whole sentence.
 
@@ -41,7 +44,7 @@ The pause length, the shop items and their prices, the fire and the points for o
 - Holding a key down counts as one character. Pasted text does not count.
 - Windows hides typing in apps that run as administrator, so those don't count.
 
-The dictionary is CMUdict. The current word is held in memory only long enough to check it. The score, the total points earned, your items, the points of your last 10 rounds and the pop-up switches are saved in `%APPDATA%\word-score`. Typed text is never saved or sent.
+The dictionary is CMUdict. The current word is held in memory only long enough to check it, and the words of the current round only until the round ends, to notice repeated words. The score, the total points earned, your items, the points of your last 10 rounds and the pop-up switches are saved in `%APPDATA%\word-score`. Typed text is never saved or sent.
 
 ## Tests
 

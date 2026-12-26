@@ -20,7 +20,7 @@ module.exports = {
     },
     streak: {
       name: "Streak",
-      description: "Each word in a row adds more multiplier",
+      description: "More multiplier each word",
       price: 20000,
       maxLevel: 1,
       // The first word adds 0.1, the second 0.2 and so on, up to 1 per word.
@@ -29,7 +29,7 @@ module.exports = {
     },
     plasma: {
       name: "Plasma",
-      description: "Press . to balance chips and multiplier",
+      description: "Press . to balance both",
       price: 100000,
       maxLevel: 1,
     },
@@ -40,6 +40,29 @@ module.exports = {
       maxLevel: 1,
       everyWords: 2,
       multiplier: 1,
+    },
+    stuntman: {
+      name: "Stuntman",
+      description: "+250 chips when scored",
+      price: 40000,
+      maxLevel: 1,
+      chips: 250,
+    },
+    doppelganger: {
+      name: "Doppelganger",
+      description: "+1 multiplier for repeats",
+      price: 5000,
+      maxLevel: 1,
+      multiplier: 1,
+    },
+    // Works once per round.
+    doomScroller: {
+      name: "Doom scroller",
+      description: "+10 multiplier: scroll after 10 words",
+      price: 2000,
+      maxLevel: 1,
+      minWords: 10,
+      multiplier: 10,
     },
   },
 

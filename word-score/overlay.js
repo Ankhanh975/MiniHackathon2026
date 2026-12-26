@@ -151,6 +151,12 @@ window.wordScore.onGameEvent((event) => {
   if (event.type === "scored") {
     // Leave the finished round on screen for a moment before clearing it.
     elements.message.textContent = `+${event.points.toLocaleString("en-US")}`;
+    // Stuntman adds its chips at this moment.
+    const chipsBefore = elements.chips.textContent;
+    show("chips", event.finalChips);
+    if (elements.chips.textContent !== chipsBefore) {
+      bump("chips");
+    }
     show("score", event.score);
     bump("score");
     newRoundTimer = setTimeout(() => {
@@ -164,12 +170,16 @@ window.wordScore.onGameEvent((event) => {
   showRound(event);
   show("score", event.score);
   if (event.type === "word") {
-    elements.message.textContent = `+${event.points} chips`;
+    elements.message.textContent = `${event.doubled ? "Double! " : ""}+${event.points} chips`;
     bump("chips");
     if (elements.multiplier.textContent !== multiplierBefore) {
       bump("multiplier");
     }
     restartPauseBar(event.pauseMs);
+  } else if (event.type === "doom-scrolled") {
+    // The pause keeps running, so its bar does too.
+    elements.message.textContent = `Doom scroll! +${event.points}`;
+    bump("multiplier");
   } else if (event.type === "balanced") {
     elements.message.textContent = "Balanced!";
     bump("chips");

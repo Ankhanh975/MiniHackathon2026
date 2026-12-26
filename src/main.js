@@ -254,6 +254,7 @@ function handleInputRecorderEvent(event) {
   }
 
   if (event.type === "scroll") {
+    scoreGame.scrolled();
     handleActivityReward("scroll", event);
     return;
   }
