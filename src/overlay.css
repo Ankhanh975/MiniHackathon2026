@@ -27,18 +27,13 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: 10px 16px 11px;
-  border: 1px solid rgb(255 255 255 / 80%);
-  border-radius: 16px;
+  padding: 8px 12px;
   color: white;
   background: transparent;
-  box-shadow:
-    0 0 12px var(--glow),
-    0 0 30px var(--glow),
-    inset 0 1px 0 rgb(255 255 255 / 60%);
+  box-shadow: none;
   font-family: "Segoe UI", sans-serif;
   text-align: center;
-  text-shadow: 0 1px 3px rgb(31 16 60 / 90%), 0 0 12px var(--accent);
+  text-shadow: 0 1px 3px rgb(31 16 60 / 90%), 0 0 12px var(--accent), 0 0 30px var(--glow);
   isolation: isolate;
   transform: translate(-50%, calc(-100% - 15px));
   animation: reward-pop 1.35s cubic-bezier(0.2, 0.8, 0.25, 1) both;
@@ -47,15 +42,17 @@ body {
 .celebration::before {
   position: absolute;
   z-index: -1;
-  inset: -1px;
-  border: 1px solid rgb(255 255 255 / 45%);
-  border-radius: inherit;
-  background: linear-gradient(125deg, var(--color-start), var(--color-middle) 52%, var(--color-end));
+  inset: -30px -44px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 28% 55%, var(--color-start), transparent 68%),
+    radial-gradient(ellipse at 72% 48%, var(--color-end), transparent 68%),
+    radial-gradient(ellipse at center, var(--color-middle), transparent 72%);
   content: "";
-  filter: blur(1px);
-  opacity: 0.92;
+  filter: blur(18px);
+  opacity: 0.8;
   pointer-events: none;
-  animation: glow-pulse 500ms ease-in-out infinite alternate;
+  animation: glow-pulse 600ms ease-in-out infinite alternate;
 }
 
 .celebration::after {
@@ -83,6 +80,30 @@ body {
   --color-start: rgb(255 39 159 / 90%);
   --color-middle: rgb(137 49 255 / 92%);
   --color-end: rgb(27 207 255 / 88%);
+}
+
+.typing {
+  --accent: #b8ff9b;
+  --glow: #43df74;
+  --color-start: rgb(40 200 112 / 82%);
+  --color-middle: rgb(56 153 255 / 86%);
+  --color-end: rgb(153 255 113 / 82%);
+}
+
+.scroll {
+  --accent: #a7eaff;
+  --glow: #20aaff;
+  --color-start: rgb(0 171 255 / 82%);
+  --color-middle: rgb(55 106 255 / 86%);
+  --color-end: rgb(74 224 255 / 82%);
+}
+
+.window-switch {
+  --accent: #ffd18a;
+  --glow: #ff8c38;
+  --color-start: rgb(255 129 44 / 84%);
+  --color-middle: rgb(245 71 126 / 86%);
+  --color-end: rgb(255 198 72 / 82%);
 }
 
 .particles {
@@ -114,20 +135,6 @@ body {
   --particle-color: #ff92ea;
 }
 
-.burst-ring {
-  position: absolute;
-  z-index: 0;
-  top: 50%;
-  left: 50%;
-  width: 32px;
-  height: 32px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  box-shadow: 0 0 12px var(--glow), inset 0 0 12px var(--glow);
-  pointer-events: none;
-  animation: ring-burst 780ms ease-out both;
-}
-
 .sparkles,
 .label,
 .points {
@@ -157,15 +164,11 @@ body {
 }
 
 .points {
-  padding: 2px 8px;
-  border: 1px solid rgb(255 255 255 / 65%);
-  border-radius: 999px;
   color: #f4ffb2;
-  background: rgb(38 15 77 / 52%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 1px;
+  text-shadow: 0 0 8px #fff, 0 0 18px var(--glow);
 }
 
 @keyframes reward-pop {
@@ -191,18 +194,6 @@ body {
   100% {
     opacity: 0;
     transform: translate(-50%, calc(-100% - 38px)) scale(0.96);
-  }
-}
-
-@keyframes ring-burst {
-  0% {
-    opacity: 0.95;
-    transform: translate(-50%, -50%) scale(0.3);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(3.4);
   }
 }
 

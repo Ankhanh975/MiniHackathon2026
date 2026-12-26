@@ -3,6 +3,13 @@ const celebrationContent = {
   double: { label: "DOUBLE!", sparkles: "✦ ✦", className: "double" },
   triple: { label: "TRIPLE!", sparkles: "✦ ✦ ✦", className: "triple" },
   combo: { sparkles: "✦ ✧ ✦ ✧ ✦", className: "combo" },
+  typing: { label: "TYPING", sparkles: "✦ ✧ ✦", className: "typing" },
+  scroll: { label: "SCROLL", sparkles: "✦ ✧ ✦", className: "scroll" },
+  window_switch: {
+    label: "WINDOW SWITCH",
+    sparkles: "✦ ✧ ✦",
+    className: "window-switch",
+  },
 };
 
 function showCelebration(celebration) {
@@ -26,24 +33,22 @@ function showCelebration(celebration) {
     particles.append(particle);
   }
 
-  const ring = document.createElement("span");
-  ring.className = "burst-ring";
-
   const sparkles = document.createElement("span");
   sparkles.className = "sparkles";
   sparkles.textContent = content.sparkles;
 
   const label = document.createElement("span");
   label.className = "label";
-  label.textContent = content.label || `${celebration.clicks}X COMBO!`;
+  label.textContent = celebration.label || content.label || `${celebration.clicks}X COMBO!`;
 
   const points = document.createElement("span");
   points.className = "points";
   points.textContent = `+${celebration.xp} XP`;
 
-  toast.append(particles, ring, sparkles, label, points);
+  toast.append(particles, sparkles, label, points);
   toast.addEventListener("animationend", () => toast.remove(), { once: true });
   celebrationLayer.append(toast);
 }
 
 window.overlay.onMouseClickCelebration(showCelebration);
+window.overlay.onActivityReward(showCelebration);

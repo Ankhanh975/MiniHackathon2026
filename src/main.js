@@ -2,12 +2,14 @@ const { app, BrowserWindow, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { getClickCelebration } = require("./click-celebration");
+const { getActivityReward } = require("./progression");
 
 let overlayWindow;
 let activeWindowBounds;
+let activeWindowId;
 let inputRecorder;
 let inputRecorderOutput = "";
-let keyboardPressCount = 0;
+const lastActivityRewardAt = new Map();
 let shuttingDown = false;
 
 function createOverlayWindow() {
@@ -82,10 +84,15 @@ async function startTrackingActiveWindow() {
         return;
       }
 
+      const switchedWindows = activeWindowId !== undefined && activeWindowId !== target.id;
       overlayWindow.setBounds(bounds);
       activeWindowBounds = bounds;
+      activeWindowId = target.id;
       if (!overlayWindow.isVisible()) {
         overlayWindow.showInactive();
+      }
+      if (switchedWindows) {
+        handleActivityReward("window_switch");
       }
     } catch (error) {
       console.error("Unable to update the active window overlay:", error);
@@ -125,6 +132,28 @@ function handleMouseClick(event) {
   });
 }
 
+function handleActivityReward(activityType) {
+  const reward = getActivityReward(activityType);
+  if (!reward || !activeWindowBounds || !overlayWindow.isVisible()) {
+    return;
+  }
+
+  const now = Date.now();
+  const lastRewardAt = lastActivityRewardAt.get(activityType);
+  if (lastRewardAt !== undefined && now - lastRewardAt < reward.cooldownMs) {
+    return;
+  }
+
+  lastActivityRewardAt.set(activityType, now);
+  overlayWindow.webContents.send("activity-reward", {
+    type: reward.type,
+    label: reward.label,
+    xp: reward.xp,
+    x: activeWindowBounds.width / 2,
+    y: activeWindowBounds.height / 2,
+  });
+}
+
 function handleInputRecorderEvent(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) {
     console.error("Python input recorder emitted an invalid event.");
@@ -137,8 +166,12 @@ function handleInputRecorderEvent(event) {
   }
 
   if (event.type === "key_press") {
-    keyboardPressCount += 1;
-    overlayWindow.webContents.send("keyboard-activity", keyboardPressCount);
+    handleActivityReward("key_press");
+    return;
+  }
+
+  if (event.type === "scroll") {
+    handleActivityReward("scroll");
     return;
   }
 

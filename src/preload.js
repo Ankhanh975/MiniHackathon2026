@@ -8,5 +8,5 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld("overlay", {
   onMouseClickCelebration: (callback) => subscribe("mouse-click-celebration", callback),
-  onKeyboardActivity: (callback) => subscribe("keyboard-activity", callback),
+  onActivityReward: (callback) => subscribe("activity-reward", callback),
 });
