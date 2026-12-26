@@ -200,11 +200,11 @@ body {
 }
 
 .milestone {
-  --accent: #fff09a;
-  --glow: #ff7a00;
-  --color-start: rgb(255 65 0 / 92%);
-  --color-middle: rgb(255 180 0 / 92%);
-  --color-end: rgb(255 48 127 / 90%);
+  --accent: #ffc845;
+  --glow: #2d82eb;
+  --color-start: rgb(45 130 235 / 84%);
+  --color-middle: rgb(255 200 69 / 88%);
+  --color-end: rgb(230 70 75 / 82%);
 
   position: fixed;
   inset: 0;
@@ -213,10 +213,15 @@ body {
   align-items: stretch;
   gap: 0;
   padding: 0;
-  background: transparent;
+  background: radial-gradient(
+    ellipse at center,
+    rgb(21 25 41 / 38%),
+    rgb(21 25 41 / 16%) 38%,
+    transparent 72%
+  );
   text-align: left;
   transform: none;
-  animation: milestone-overlay 10s linear both;
+  animation: milestone-overlay 6.2s linear both;
 }
 
 .milestone::before,
@@ -231,25 +236,51 @@ body {
 .milestone-banner {
   position: absolute;
   z-index: 2;
-  top: 24px;
-  left: 24px;
+  top: 50%;
+  left: 50%;
   display: flex;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 18px 26px;
-  border: 1px solid rgb(255 225 113 / 85%);
+  align-items: center;
+  gap: 12px;
+  padding: 24px 28px 26px;
+  border: 3px solid #ffc845;
   border-radius: 14px;
-  background: linear-gradient(120deg, rgb(87 27 99 / 94%), rgb(125 48 36 / 92%));
-  box-shadow: 0 0 30px rgb(255 105 26 / 62%), inset 0 0 22px rgb(255 195 64 / 24%);
-  text-align: left;
-  animation: milestone-slide-down 10s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+  background: #262c47;
+  box-shadow:
+    0 8px 0 #14182a,
+    0 0 0 3px #2d82eb,
+    inset 0 0 0 2px rgb(255 200 69 / 16%);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  animation: milestone-slide-down 6.2s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+.milestone-banner::before {
+  color: #aeb8d8;
+  content: "ACHIEVEMENT UNLOCKED";
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.milestone-banner::after {
+  position: absolute;
+  top: -4px;
+  right: 14px;
+  left: 14px;
+  height: 5px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #2d82eb 0 50%, #e6464b 50%);
+  content: "";
 }
 
 .milestone .sparkles {
-  font-size: 32px;
-  letter-spacing: 10px;
-  line-height: 32px;
+  color: #ffc845;
+  font-size: 24px;
+  letter-spacing: 8px;
+  line-height: 24px;
 }
 
 .particles {
@@ -316,32 +347,43 @@ body {
 }
 
 .milestone .label {
-  font-size: 44px;
+  color: #ffc845;
+  font-size: clamp(30px, 8vw, 42px);
   letter-spacing: 4px;
+  text-shadow: 0 3px 0 #9c2a2f;
 }
 
 .milestone .points {
-  font-size: 22px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid rgb(45 130 235 / 72%);
+  border-radius: 8px;
+  background: #1b2036;
+  box-shadow: 0 3px 0 #14182a;
+  color: #fff;
+  font-size: 15px;
+  letter-spacing: 1.5px;
+  text-shadow: none;
 }
 
 .milestone .particle:nth-child(5n + 1) {
-  --particle-color: #ff5a45;
+  --particle-color: #ffc845;
 }
 
 .milestone .particle:nth-child(5n + 2) {
-  --particle-color: #ffdf59;
+  --particle-color: #fff;
 }
 
 .milestone .particle:nth-child(5n + 3) {
-  --particle-color: #67f5ff;
+  --particle-color: #2d82eb;
 }
 
 .milestone .particle:nth-child(5n + 4) {
-  --particle-color: #ff76ce;
+  --particle-color: #e6464b;
 }
 
 .milestone .particle:nth-child(5n) {
-  --particle-color: #a98bff;
+  --particle-color: #ffc845;
 }
 
 .milestone .particle {
@@ -388,7 +430,7 @@ body {
 
 @keyframes milestone-overlay {
   0%,
-  94% {
+  90% {
     opacity: 1;
   }
 
@@ -400,18 +442,22 @@ body {
 @keyframes milestone-slide-down {
   0% {
     opacity: 0;
-    transform: translate(-24px, -150%);
+    transform: translate(-50%, -42%) scale(0.86);
   }
 
-  6%,
-  88% {
+  8%,
+  84% {
     opacity: 1;
-    transform: translate(0, 0);
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+
+  14% {
+    transform: translate(-50%, -50%) scale(1);
   }
 
   100% {
     opacity: 0;
-    transform: translate(0, -12px);
+    transform: translate(-50%, -56%) scale(0.96);
   }
 }
 
