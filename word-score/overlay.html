@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+    <title>Word Score</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <main>
+      <section class="score">
+        <span class="label">Score</span>
+        <output id="score">0</output>
+      </section>
+      <section class="round">
+        <div id="message"></div>
+        <div class="boxes">
+          <output id="chips" class="box">0</output>
+          <span class="times">&times;</span>
+          <output id="multiplier" class="box">0</output>
+        </div>
+        <div class="pause"><div id="pause-bar"></div></div>
+      </section>
+    </main>
+    <script src="overlay.js"></script>
+  </body>
+</html>
