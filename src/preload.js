@@ -7,6 +7,6 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld("overlay", {
-  onTargetAppChanged: (callback) => subscribe("target-app-changed", callback),
+  onTargetWindowChanged: (callback) => subscribe("target-window-changed", callback),
   onDrawingModeChanged: (callback) => subscribe("drawing-mode-changed", callback),
 });

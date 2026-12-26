@@ -1,9 +1,10 @@
 const { app, BrowserWindow, globalShortcut } = require("electron");
 const path = require("node:path");
+const { getWindowProfileId } = require("./window-profile-id");
 
 let overlayWindow;
 let drawingMode = false;
-let activeAppId;
+let activeWindowProfileId;
 
 function createOverlayWindow() {
   overlayWindow = new BrowserWindow({
@@ -48,7 +49,7 @@ function hasValidBounds(bounds) {
   );
 }
 
-async function startTrackingActiveApp() {
+async function startTrackingActiveWindow() {
   const { activeWindow } = await import("get-windows");
 
   async function updateOverlay() {
@@ -59,15 +60,17 @@ async function startTrackingActiveApp() {
       if (
         !target ||
         !target.owner ||
+        !Number.isFinite(target.id) ||
+        !Number.isFinite(target.owner.processId) ||
         target.owner.processId === process.pid ||
         !hasValidBounds(targetBounds)
       ) {
-        activeAppId = undefined;
+        activeWindowProfileId = undefined;
         overlayWindow.hide();
         return;
       }
 
-      const appId = getAppId(target);
+      const profileId = getWindowProfileId(target);
       const bounds = {
         x: Math.round(targetBounds.x),
         y: Math.round(targetBounds.y),
@@ -80,15 +83,16 @@ async function startTrackingActiveApp() {
         overlayWindow.showInactive();
       }
 
-      if (appId !== activeAppId) {
-        activeAppId = appId;
-        overlayWindow.webContents.send("target-app-changed", {
-          appId,
+      if (profileId !== activeWindowProfileId) {
+        activeWindowProfileId = profileId;
+        overlayWindow.webContents.send("target-window-changed", {
+          profileId,
           appName: target.owner.name,
+          windowTitle: target.title,
         });
       }
     } catch (error) {
-      console.error("Unable to update the active app overlay:", error);
+      console.error("Unable to update the active window overlay:", error);
     } finally {
       setTimeout(updateOverlay, 250);
     }
@@ -111,7 +115,7 @@ app.whenReady().then(() => {
     console.error("Unable to register Ctrl+Shift+Space for drawing mode.");
   }
 
-  return startTrackingActiveApp();
+  return startTrackingActiveWindow();
 }).catch((error) => {
   console.error("Unable to start the app overlay:", error);
   app.quit();

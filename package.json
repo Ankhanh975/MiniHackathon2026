@@ -5,7 +5,8 @@
   "description": "A transparent screen overlay for a future stick man productivity app.",
   "main": "src/main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test"
   },
   "dependencies": {
     "get-windows": "^10.0.0"

@@ -1,9 +1,9 @@
 const canvas = document.getElementById("drawing-surface");
 const context = canvas.getContext("2d");
 const modeIndicator = document.getElementById("mode-indicator");
-const storagePrefix = "stickman-overlay-drawings:";
+const storagePrefix = "stickman-overlay-window-drawings:";
 
-let appId;
+let windowProfileId;
 let strokes = [];
 let currentStroke;
 
@@ -49,40 +49,42 @@ function redraw() {
   }
 }
 
-function loadAppDrawing() {
+function loadWindowDrawing() {
   strokes = [];
-  if (!appId) {
+  if (!windowProfileId) {
     redraw();
     return;
   }
 
-  const savedDrawing = localStorage.getItem(storagePrefix + encodeURIComponent(appId));
+  const savedDrawing = localStorage.getItem(
+    storagePrefix + encodeURIComponent(windowProfileId),
+  );
   if (savedDrawing) {
     try {
       strokes = JSON.parse(savedDrawing);
       if (!Array.isArray(strokes)) {
-        throw new TypeError("Saved app drawing must be an array.");
+        throw new TypeError("Saved window drawing must be an array.");
       }
     } catch (error) {
       strokes = [];
-      console.error("Unable to load this app's saved drawing:", error);
+      console.error("Unable to load this window's saved drawing:", error);
     }
   }
   redraw();
 }
 
-function saveAppDrawing() {
-  if (!appId) {
+function saveWindowDrawing() {
+  if (!windowProfileId) {
     return;
   }
 
   try {
     localStorage.setItem(
-      storagePrefix + encodeURIComponent(appId),
+      storagePrefix + encodeURIComponent(windowProfileId),
       JSON.stringify(strokes),
     );
   } catch (error) {
-    console.error("Unable to save this app's drawing:", error);
+    console.error("Unable to save this window's drawing:", error);
   }
 }
 
@@ -95,7 +97,7 @@ function normalizedPoint(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (!appId) {
+  if (!windowProfileId) {
     return;
   }
 
@@ -122,7 +124,7 @@ canvas.addEventListener("pointermove", (event) => {
 function finishStroke() {
   if (currentStroke) {
     currentStroke = undefined;
-    saveAppDrawing();
+    saveWindowDrawing();
   }
 }
 
@@ -130,10 +132,10 @@ canvas.addEventListener("pointerup", finishStroke);
 canvas.addEventListener("pointercancel", finishStroke);
 
 window.addEventListener("resize", resizeCanvas);
-window.overlay.onTargetAppChanged((target) => {
-  appId = target.appId;
-  currentStroke = undefined;
-  loadAppDrawing();
+window.overlay.onTargetWindowChanged((target) => {
+  finishStroke();
+  windowProfileId = target.profileId;
+  loadWindowDrawing();
 });
 window.overlay.onDrawingModeChanged((enabled) => {
   document.body.classList.toggle("drawing-mode", enabled);
