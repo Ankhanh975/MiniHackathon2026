@@ -9,6 +9,7 @@ const celebrationContent = {
   double: { label: "DOUBLE!", sparkles: "✦ ✦", className: "double" },
   triple: { label: "TRIPLE!", sparkles: "✦ ✦ ✦", className: "triple" },
   combo: { sparkles: "✦ ✧ ✦ ✧ ✦", className: "combo" },
+  click: { label: "CLICK!", sparkles: "✦", className: "click" },
   typing: { label: "TYPING", sparkles: "✦ ✧ ✦", className: "typing" },
   scroll: { label: "SCROLL", sparkles: "✦ ✧ ✦", className: "scroll" },
   milestone: { label: "LEVEL UP!", sparkles: "✦ ✦ ✦ ✦", className: "milestone" },
@@ -97,14 +98,18 @@ function showCelebration(celebration) {
   label.className = "label";
   label.textContent = celebration.label || content.label || `${celebration.clicks}X COMBO!`;
 
-  const points = document.createElement("span");
-  points.className = "points";
-  points.textContent =
-    celebration.type === "milestone"
-      ? `LEVEL ${celebration.level} - ${celebration.xp} XP`
-      : `+${celebration.xp} XP`;
+  const toastChildren = [particles, sparkles, label];
+  if (celebration.type === "milestone" || celebration.xp > 0) {
+    const points = document.createElement("span");
+    points.className = "points";
+    points.textContent =
+      celebration.type === "milestone"
+        ? `LEVEL ${celebration.level} - ${celebration.xp} XP`
+        : `+${celebration.xp} XP`;
+    toastChildren.push(points);
+  }
 
-  toast.append(particles, sparkles, label, points);
+  toast.append(...toastChildren);
   toast.addEventListener("animationend", () => toast.remove(), { once: true });
   celebrationLayer.append(toast);
 }

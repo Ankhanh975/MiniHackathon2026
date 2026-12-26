@@ -1,5 +1,7 @@
 import unittest
+from unittest.mock import patch
 
+from src import input_recorder
 from src.input_recorder import is_scroll_message, next_click_count
 
 
@@ -25,6 +27,23 @@ class ScrollMessageTests(unittest.TestCase):
         import win32con
 
         self.assertFalse(is_scroll_message(win32con.WM_LBUTTONDOWN))
+
+
+class KeyboardPositionTests(unittest.TestCase):
+    def test_uses_text_caret_position_when_available(self):
+        with patch.object(
+            input_recorder,
+            "get_text_caret_position",
+            return_value=(120, 240),
+        ):
+            self.assertEqual(input_recorder.get_keyboard_position(), (120, 240))
+
+    def test_falls_back_to_mouse_position_when_caret_is_unavailable(self):
+        with (
+            patch.object(input_recorder, "get_text_caret_position", return_value=None),
+            patch.object(input_recorder.win32api, "GetCursorPos", return_value=(10, 20)),
+        ):
+            self.assertEqual(input_recorder.get_keyboard_position(), (10, 20))
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ const vm = require("node:vm");
 test("renders activity rewards with their labels and XP", () => {
   const rendered = [];
   let activityRewardHandler;
+  let mouseClickCelebrationHandler;
   const celebrationLayer = {
     append(toast) {
       rendered.push(toast);
@@ -38,7 +39,9 @@ test("renders activity rewards with their labels and XP", () => {
     innerWidth: 800,
     innerHeight: 600,
     overlay: {
-      onMouseClickCelebration() {},
+      onMouseClickCelebration(callback) {
+        mouseClickCelebrationHandler = callback;
+      },
       onActivityReward(callback) {
         activityRewardHandler = callback;
       },
@@ -76,15 +79,31 @@ test("renders activity rewards with their labels and XP", () => {
   ]) {
     activityRewardHandler(reward);
   }
+  mouseClickCelebrationHandler({
+    type: "click",
+    clicks: 1,
+    xp: 0,
+    x: 200,
+    y: 200,
+  });
 
-  assert.equal(rendered.length, 5);
+  assert.equal(rendered.length, 6);
   assert.deepEqual(
     rendered.map((toast) => toast.children[2].textContent),
-    ["TYPING", "TYPING", "SCROLL", "WINDOW SWITCH", "LEVEL UP!"],
+    ["TYPING", "TYPING", "SCROLL", "WINDOW SWITCH", "LEVEL UP!", "CLICK!"],
   );
   assert.deepEqual(
-    rendered.map((toast) => toast.children[3].textContent),
-    ["+1 XP", "+1 XP", "+2 XP", "+5 XP", "LEVEL 1 - 100 XP"],
+    rendered.map((toast) =>
+      toast.children[3] ? toast.children[3].textContent : undefined,
+    ),
+    [
+      "+1 XP",
+      "+1 XP",
+      "+2 XP",
+      "+5 XP",
+      "LEVEL 1 - 100 XP",
+      undefined,
+    ],
   );
   assert.deepEqual(
     rendered.map((toast) => [toast.style.left, toast.style.top]),
@@ -94,6 +113,7 @@ test("renders activity rewards with their labels and XP", () => {
       ["200px", "200px"],
       ["200px", "200px"],
       ["400px", "300px"],
+      ["200px", "200px"],
     ],
   );
   assert.equal(
@@ -102,4 +122,6 @@ test("renders activity rewards with their labels and XP", () => {
   );
   assert.equal(rendered[4].children[0].children.length, 3);
   assert.equal(rendered[4].children[0].children[0].children.length, 18);
+  assert.equal(rendered[5].className, "celebration click");
+  assert.equal(rendered[5].children.length, 3);
 });

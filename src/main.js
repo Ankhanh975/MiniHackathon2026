@@ -146,7 +146,9 @@ function handleMouseClick(event) {
     x: point.x - activeWindowBounds.x,
     y: point.y - activeWindowBounds.y,
   });
-  recordXpReward(celebration.xp);
+  if (celebration.xp > 0) {
+    recordXpReward(celebration.xp);
+  }
 }
 
 function handleActivityReward(activityType, event) {

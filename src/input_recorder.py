@@ -35,6 +35,29 @@ class MSLLHOOKSTRUCT(ctypes.Structure):
     ]
 
 
+class RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", wintypes.LONG),
+        ("top", wintypes.LONG),
+        ("right", wintypes.LONG),
+        ("bottom", wintypes.LONG),
+    ]
+
+
+class GUITHREADINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("hwndActive", wintypes.HWND),
+        ("hwndFocus", wintypes.HWND),
+        ("hwndCapture", wintypes.HWND),
+        ("hwndMenuOwner", wintypes.HWND),
+        ("hwndMoveSize", wintypes.HWND),
+        ("hwndCaret", wintypes.HWND),
+        ("rcCaret", RECT),
+    ]
+
+
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 user32.SetWindowsHookExW.argtypes = [
@@ -53,6 +76,19 @@ user32.CallNextHookEx.argtypes = [
 user32.CallNextHookEx.restype = ctypes.c_ssize_t
 user32.UnhookWindowsHookEx.argtypes = [wintypes.HANDLE]
 user32.UnhookWindowsHookEx.restype = wintypes.BOOL
+user32.GetForegroundWindow.restype = wintypes.HWND
+user32.GetWindowThreadProcessId.argtypes = [
+    wintypes.HWND,
+    ctypes.POINTER(wintypes.DWORD),
+]
+user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+user32.GetGUIThreadInfo.argtypes = [
+    wintypes.DWORD,
+    ctypes.POINTER(GUITHREADINFO),
+]
+user32.GetGUIThreadInfo.restype = wintypes.BOOL
+user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(POINT)]
+user32.ClientToScreen.restype = wintypes.BOOL
 kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
 kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 IGNORED_KEY_CODES = {
@@ -84,6 +120,33 @@ def is_pressed(virtual_key):
 
 def is_scroll_message(message):
     return message in (win32con.WM_MOUSEWHEEL, WM_MOUSEHWHEEL)
+
+
+def get_text_caret_position():
+    foreground_window = user32.GetForegroundWindow()
+    if not foreground_window:
+        return None
+
+    thread_id = user32.GetWindowThreadProcessId(foreground_window, None)
+    if not thread_id:
+        return None
+
+    thread_info = GUITHREADINFO()
+    thread_info.cbSize = ctypes.sizeof(thread_info)
+    if (
+        not user32.GetGUIThreadInfo(thread_id, ctypes.byref(thread_info))
+        or not thread_info.hwndCaret
+    ):
+        return None
+
+    point = POINT(thread_info.rcCaret.left, thread_info.rcCaret.top)
+    if not user32.ClientToScreen(thread_info.hwndCaret, ctypes.byref(point)):
+        return None
+    return point.x, point.y
+
+
+def get_keyboard_position():
+    return get_text_caret_position() or win32api.GetCursorPos()
 
 
 def record_inputs():
@@ -125,7 +188,7 @@ def record_inputs():
                 virtual_key for virtual_key in KEY_CODES if is_pressed(virtual_key)
             }
             for _ in current_keys - previous_keys:
-                x, y = win32api.GetCursorPos()
+                x, y = get_keyboard_position()
                 emit({"type": "key_press", "x": x, "y": y})
             previous_keys = current_keys
 
@@ -140,15 +203,14 @@ def record_inputs():
                 )
                 previous_click_time = now
 
-                if click_count >= 2:
-                    x, y = win32api.GetCursorPos()
-                    emit({
-                        "type": "click",
-                        "button": win32con.VK_LBUTTON,
-                        "clicks": click_count,
-                        "x": x,
-                        "y": y,
-                    })
+                x, y = win32api.GetCursorPos()
+                emit({
+                    "type": "click",
+                    "button": win32con.VK_LBUTTON,
+                    "clicks": click_count,
+                    "x": x,
+                    "y": y,
+                })
 
             mouse_was_down = mouse_is_down
             time.sleep(POLL_INTERVAL)

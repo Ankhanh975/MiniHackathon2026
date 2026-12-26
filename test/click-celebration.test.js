@@ -9,6 +9,13 @@ test("rewards left double-clicks with 10 XP", () => {
   );
 });
 
+test("shows a normal left click without awarding XP", () => {
+  assert.deepEqual(
+    getClickCelebration({ button: 1, clicks: 1, x: 120, y: 240 }),
+    { type: "click", clicks: 1, xp: 0, x: 120, y: 240 },
+  );
+});
+
 test("rewards left triple-clicks with 25 XP", () => {
   assert.deepEqual(
     getClickCelebration({ button: 1, clicks: 3, x: 120, y: 240 }),
@@ -27,8 +34,7 @@ test("rewards higher click combos with progressively more XP", () => {
   );
 });
 
-test("ignores single clicks, other buttons, and invalid coordinates", () => {
-  assert.equal(getClickCelebration({ button: 1, clicks: 1, x: 120, y: 240 }), undefined);
+test("ignores other buttons and invalid coordinates", () => {
   assert.equal(getClickCelebration({ button: 2, clicks: 2, x: 120, y: 240 }), undefined);
   assert.equal(getClickCelebration({ button: 1, clicks: 3, x: NaN, y: 240 }), undefined);
 });
