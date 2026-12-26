@@ -1,10 +1,10 @@
-# Focus Score
+# Typing Unbounded
 
 *Software Specification Document, version 3, 26 December 2026*
 
 ## Introduction
 
-Focus Score (working title) is a Windows desktop app that turns studying into an incremental game. Every productive action on the computer earns gold, which is the score shown on top of the screen. Working without a break raises a multiplier that makes each action worth more. The user spends gold on power-ups in a shop, which make the gold grow faster.
+Typing Unbounded is a Windows desktop app that turns studying into an incremental game. Every productive action on the computer earns gold, which is the score shown on top of the screen. Working without a break raises a multiplier that makes each action worth more. The user spends gold on power-ups in a shop, which make the gold grow faster.
 
 There is no opponent, no time limit, no pausing and no way to lose. The app measures activity, so a lot of gold means the user stayed active in productive apps. It does not prove that a piece of work was finished.
 

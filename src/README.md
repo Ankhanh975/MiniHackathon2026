@@ -1,6 +1,6 @@
 # Pop-ups
 
-A transparent layer over all screens that shows animated pop-ups for what you do. Clicks pass through it to the app underneath. The points go straight to the score in the [word score panel](../word-score/README.md), without the multiplier.
+A transparent layer over all screens that shows animated pop-ups for what you do. Clicks pass through it to the app underneath. The points go straight to the score in the [score panel](../word-score/README.md), without the multiplier.
 
 | Action | Points |
 | --- | --- |

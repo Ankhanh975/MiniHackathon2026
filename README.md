@@ -2,22 +2,22 @@
 
 A Windows desktop overlay that makes everyday computer use feel like a game. It has two parts:
 
-- **Word score panel** (`word-score`): each word you finish with Space or a period adds its length to your chips. When you pause, chips x multiplier is added to your score. Spend the score in the shop on treasure chests with items that raise chips and multiplier. [Rules and settings](word-score/README.md)
+- **Score panel** (`word-score`): each word you finish with Space or a period adds its length to your chips. When you pause, chips x multiplier is added to your score. Spend the score in the shop on treasure chests with items that raise chips and multiplier. [Rules and settings](word-score/README.md)
 - **Pop-ups** (`src`): click combos, hotkeys, scrolling and switching windows add points straight to the same score. [Points](src/README.md)
 
 The numbers are in `word-score/settings.js`. Typed words are checked in memory against a local English dictionary; text is never saved or transmitted.
 
 ## AI Usage
 
-We used ChatGPT and OpenAI Codex to brainstorm project ideas, write and test sound feedback for keyboard and mouse events, and prepare the pitch slides, presentation script and demo video. The demo uses scripted inputs and screenshots of the Word Score interface.
+We used ChatGPT and OpenAI Codex to brainstorm project ideas, write and test sound feedback for keyboard and mouse events, and prepare the pitch slides, presentation script and demo video. The demo uses scripted inputs and screenshots of the Typing Unbounded interface.
 
-Word Score runs locally without an AI model or an external AI service. It checks words against CMUdict and calculates points using rules in the application.
+Typing Unbounded runs locally without an AI model or an external AI service. It checks words against CMUdict and calculates points using rules in the application.
 
 ## Pre-existing Code & Templates
 
 Before December 26, 2026, the repository contained only a placeholder README and an empty Markdown file. The first application code appeared on December 26. The repository history shows no imported application template.
 
-Word Score uses the following third-party components.
+Typing Unbounded uses the following third-party components.
 
 | Component | Purpose |
 | --- | --- |

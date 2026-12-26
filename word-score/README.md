@@ -1,4 +1,4 @@
-# Word score panel
+# Score panel
 
 A small panel that turns writing into points, in any app.
 
