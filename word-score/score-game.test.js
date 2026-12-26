@@ -37,16 +37,34 @@ test("without items, a word adds its length to the chips and the multiplier stay
   assert.deepEqual([game.chips, game.multiplier, game.score], [8, 1, 0]);
 });
 
-test("an invalid word resets the multiplier and streak without removing its chips", (t) => {
-  const { game } = startGame(t, 0, { even: 1 });
-  game.wordFinished(5, true);
-  game.wordFinished(5, true);
+test("invalid words preserve the streak and apply increasing multiplier penalties", (t) => {
+  const { game } = startGame(t, 0, { streak: 1 });
+  typeWords(game, 30);
+  assert.deepEqual([game.words, game.multiplier], [30, 26.5]);
+
   game.wordFinished(4, false);
-  assert.deepEqual([game.chips, game.multiplier, game.score], [14, 1, 0]);
+  assert.deepEqual([game.words, game.multiplier], [30, 23.5]);
+  game.wordFinished(4, false);
+  assert.deepEqual([game.words, game.multiplier], [30, 19.5]);
+  game.wordFinished(4, false);
+  assert.deepEqual([game.words, game.multiplier], [30, 14.5]);
+
   game.wordFinished(3, true);
-  assert.deepEqual([game.chips, game.multiplier, game.score], [17, 1, 0]);
-  game.wordFinished(3, true);
-  assert.equal(game.multiplier, 2);
+  assert.deepEqual([game.words, game.multiplier], [31, 15.5]);
+  game.wordFinished(4, false);
+  assert.deepEqual([game.words, game.multiplier], [31, 9.5]);
+
+  t.mock.timers.tick(3000);
+  assert.deepEqual([game.words, game.multiplier], [0, 1]);
+  typeWords(game, 30);
+  game.wordFinished(4, false);
+  assert.deepEqual([game.words, game.multiplier], [30, 23.5]);
+});
+
+test("an invalid word cannot lower the multiplier below its starting value", (t) => {
+  const { game } = startGame(t);
+  game.wordFinished(4, false);
+  assert.deepEqual([game.chips, game.multiplier], [4, 1]);
 });
 
 test("a pause adds chips x multiplier to the score and starts a new round", (t) => {

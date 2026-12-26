@@ -15,10 +15,11 @@ class ScoreGame {
   startRound() {
     this.chips = 0;
     this.multiplier = this.settings.startingMultiplier;
-    // Words in a row for Streak and Even#, and all words for Doom scroller.
+    // Valid words for Streak and Even#, and all words for Doom scroller.
     this.words = 0;
     this.roundWords = 0;
     this.doomScrolled = false;
+    this.wrongWords = 0;
   }
 
   // Any key press counts as typing, so a long word is not cut off by the pause.
@@ -29,8 +30,8 @@ class ScoreGame {
     }
   }
 
-  // valid means that the word is in the dictionary. Any other word still adds
-  // chips, but ends the streak and puts the multiplier back to its start.
+  // Invalid words keep the streak count but deduct an increasing amount from
+  // the multiplier for each wrong word in the round.
   // repeated means that it was already typed in this round.
   wordFinished(length, valid = true, repeated = false) {
     const { hands, streak, even, doppelganger } = this.settings.shop;
@@ -53,8 +54,12 @@ class ScoreGame {
       }
       this.multiplier = roundToCents(this.multiplier + raise);
     } else {
-      this.words = 0;
-      this.multiplier = this.settings.startingMultiplier;
+      const penalty = 3 + this.wrongWords;
+      this.wrongWords += 1;
+      this.multiplier = Math.max(
+        this.settings.startingMultiplier,
+        roundToCents(this.multiplier - penalty),
+      );
     }
 
     this.restartPause();

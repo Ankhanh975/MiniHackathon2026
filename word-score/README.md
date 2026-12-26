@@ -2,7 +2,7 @@
 
 A small panel that turns writing into points, in any app.
 
-1. Type a word and press **Space** or `.`. Its number of characters is added to the blue **chips**. The red **multiplier** stays at 1 until you buy an item that raises it. A word that is not in the local English dictionary puts the multiplier back to 1 and ends the streak.
+1. Type a word and press **Space** or `.`. Its number of characters is added to the blue **chips**. The red **multiplier** stays at 1 until you buy an item that raises it. A word that is not in the local English dictionary keeps the streak going but subtracts 3 from the multiplier; each later wrong word in the round subtracts 4, then 5, and so on. A pause starts a new round and restarts the penalty. The multiplier cannot drop below 1.
 2. Stop typing for 3 seconds. Chips × multiplier is added to your **score**, and a new round starts.
 
 The boxes catch fire while chips × multiplier is more than 5 times the average of your last 10 rounds. There is no fire in the first 3 rounds.
@@ -16,7 +16,7 @@ Click **Shop** in the panel to spend your score. Items are kept when you close t
 | Item | Effect | Price |
 | --- | --- | --- |
 | Hands | 1 more chip per word for each one you buy | 1,000, then 1.5 times more each time |
-| Streak | The first word in a row adds 0.1 to the multiplier, the second 0.2, and so on, up to 1 per word. A pause ends the streak. | 20,000 |
+| Streak | Each valid word since the pause adds 0.1 more to the multiplier, up to 1 per word. A pause ends the streak. | 20,000 |
 | Plasma | Pressing `.` sets chips and multiplier both to their average | 100,000 |
 | Even# | 1 more multiplier for every 2 words | 3,000 |
 | Stuntman | 250 more chips when the round is scored, before the multiplication | 40,000 |
