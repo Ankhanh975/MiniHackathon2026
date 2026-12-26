@@ -17,9 +17,18 @@ function startGame(t, score) {
 
 test("a word adds its length to the chips and raises the multiplier", (t) => {
   const { game } = startGame(t);
-  game.wordFinished(5);
-  game.wordFinished(3);
+  game.wordFinished(5, true);
+  game.wordFinished(3, true);
   assert.deepEqual([game.chips, game.multiplier, game.score], [8, 2, 0]);
+});
+
+test("an invalid word resets the multiplier without removing its chips", (t) => {
+  const { game } = startGame(t);
+  game.wordFinished(5, true);
+  game.wordFinished(4, false);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [9, 0, 0]);
+  game.wordFinished(3, true);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [12, 1, 0]);
 });
 
 test("a pause adds chips x multiplier to the score and starts a new round", (t) => {

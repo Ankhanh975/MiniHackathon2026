@@ -11,11 +11,14 @@ import sys
 import threading
 from ctypes import wintypes
 
+import cmudict
+
 WH_KEYBOARD_LL = 13
 WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x104, 0x105
 
 VK_BACK, VK_SPACE, VK_PACKET = 0x08, 0x20, 0xE7
 VK_CONTROL, VK_MENU, VK_RMENU, VK_LWIN, VK_RWIN = 0x11, 0x12, 0xA5, 0x5B, 0x5C
+VK_SHIFT = 0x10
 MODIFIER_KEYS = {0x10, VK_CONTROL, VK_MENU, 0x14, VK_LWIN, VK_RWIN, *range(0xA0, 0xA6)}
 CHARACTER_KEYS = {
     *range(0x30, 0x3A),  # digits
@@ -26,35 +29,68 @@ CHARACTER_KEYS = {
     0xE2,
     VK_PACKET,  # characters sent by programs such as accent keyboards
 }
+PUNCTUATION_KEYS = {
+    0xBA: (";", ":"),
+    0xBB: ("=", "+"),
+    0xBC: (",", "<"),
+    0xBD: ("-", "_"),
+    0xBE: (".", ">"),
+    0xBF: ("/", "?"),
+    0xC0: ("`", "~"),
+    0xDB: ("[", "{"),
+    0xDC: ("\\", "|"),
+    0xDD: ("]", "}"),
+    0xDE: ("'", '"'),
+    0xE2: ("\\", "|"),
+}
+ENGLISH_WORDS = frozenset(word.lower() for word in cmudict.words())
+WORD_BOUNDARY_PUNCTUATION = ".,!?;:\"'()[]{}"
+
+
+def is_english_word(word):
+    candidate = word.strip(WORD_BOUNDARY_PUNCTUATION).lower()
+    return bool(candidate) and candidate in ENGLISH_WORDS
 
 
 class WordTracker:
-    """Counts the characters of the current word."""
+    """Keeps the current word in memory to check it when Space is pressed."""
 
     def __init__(self):
         self.length = 0
+        self.word = ""
         self.held_keys = set()
 
-    def press(self, key, shortcut=False):
-        """Returns the word's length when this key finishes a word."""
+    def press(self, key, shortcut=False, shifted=False):
+        """Returns the finished word's length and dictionary validity."""
         repeated = key in self.held_keys
         self.held_keys.add(key)
         if key in MODIFIER_KEYS:
             return None
         if shortcut:
             self.length = 0
+            self.word = ""
         elif key in CHARACTER_KEYS:
             # Holding a key down is one character, so it can't farm chips.
             if not repeated:
                 self.length += 1
+                if 0x41 <= key <= 0x5A:
+                    self.word += chr(key).lower()
+                elif key in PUNCTUATION_KEYS:
+                    self.word += PUNCTUATION_KEYS[key][int(shifted)]
+                elif key == VK_PACKET:
+                    self.word += "\0"
+                else:
+                    self.word += chr(key)
         elif key == VK_BACK:
             self.length = max(0, self.length - 1)
+            self.word = self.word[:-1]
         else:
             # Space finishes the word. Enter, Tab, arrows and the rest drop it,
             # which also keeps the length of a password off the screen.
             length, self.length = self.length, 0
+            word, self.word = self.word, ""
             if key == VK_SPACE and length:
-                return length
+                return length, is_english_word(word)
         return None
 
     def release(self, key):
@@ -128,9 +164,12 @@ def record_words():
             if window != active_window:
                 active_window = window
                 tracker.length = 0
-            length = tracker.press(key, is_shortcut())
-            if length:
-                emit({"type": "word", "length": length})
+                tracker.word = ""
+            shifted = is_down(VK_SHIFT) or is_down(0xA0) or is_down(0xA1)
+            result = tracker.press(key, is_shortcut(), shifted)
+            if result:
+                length, valid = result
+                emit({"type": "word", "length": length, "valid": valid})
             elif key not in MODIFIER_KEYS:
                 emit({"type": "key"})
         return result

@@ -102,7 +102,7 @@ function startRecorder(game) {
   readline.createInterface({ input: recorder.stdout }).on("line", (line) => {
     const event = JSON.parse(line);
     if (event.type === "word") {
-      game.wordFinished(event.length);
+      game.wordFinished(event.length, event.valid);
     } else if (event.type === "key") {
       game.keyPressed();
     }

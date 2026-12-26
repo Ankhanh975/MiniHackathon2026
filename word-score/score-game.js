@@ -20,11 +20,13 @@ class ScoreGame {
     }
   }
 
-  wordFinished(length) {
+  wordFinished(length, valid = true) {
     this.chips += length;
-    this.multiplier = this.settings.nextMultiplier(this.multiplier, length);
+    this.multiplier = valid
+      ? this.settings.nextMultiplier(this.multiplier, length)
+      : this.settings.startingMultiplier;
     this.restartPause();
-    this.report("word", { points: length });
+    this.report("word", { points: length, valid });
   }
 
   restartPause() {

@@ -2,7 +2,7 @@
 
 A small panel that turns writing into points, in any app.
 
-1. Type a word and press **Space**. Its number of characters is added to the blue **chips**, and the red **multiplier** goes up by 1.
+1. Type a word and press **Space**. Its number of characters is added to the blue **chips**. The red **multiplier** goes up by 1 only for words in the local English dictionary; an unrecognized word resets the multiplier.
 2. Stop typing for 3 seconds. Chips × multiplier is added to your **score**, and a new round starts.
 
 Click combos, hotkeys, scrolling and switching windows also add [points](../src/README.md) straight to the score.
@@ -24,7 +24,7 @@ The pause length, the multiplier rule and the points for other actions are in `s
 - Holding a key down counts as one character. Pasted text does not count.
 - Windows hides typing in apps that run as administrator, so those don't count.
 
-Only the score is saved, in `%APPDATA%\word-score\score.json`. Which keys you press is never stored or sent.
+The local dictionary is provided by CMUdict. The current word is held in memory only long enough to check it; only the score is saved, in `%APPDATA%\word-score\score.json`, and typed text is never transmitted.
 
 ## Tests
 
