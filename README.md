@@ -7,6 +7,25 @@ A Windows desktop overlay that makes everyday computer use feel like a game. It 
 
 The numbers are in `word-score/settings.js`. Typed words are checked in memory against a local English dictionary; text is never saved or transmitted.
 
+## AI Usage
+
+We used ChatGPT and OpenAI Codex to brainstorm project ideas, write and test sound feedback for keyboard and mouse events, and prepare the pitch slides, presentation script and demo video. The demo uses scripted inputs and screenshots of the Word Score interface.
+
+Word Score runs locally without an AI model or an external AI service. It checks words against CMUdict and calculates points using rules in the application.
+
+## Pre-existing Code & Templates
+
+Before December 26, 2026, the repository contained only a placeholder README and an empty Markdown file. The first application code appeared on December 26. The repository history shows no imported application template.
+
+Word Score uses the following third-party components.
+
+| Component | Purpose |
+| --- | --- |
+| [Electron](https://www.electronjs.org/) | Displays the desktop overlay and score panel. |
+| [get-windows](https://www.npmjs.com/package/get-windows) | Detects changes to the active window. |
+| [pywin32](https://pypi.org/project/pywin32/) | Provides access to Windows input and window APIs. |
+| [cmudict](https://pypi.org/project/cmudict/) | Provides the CMU Pronouncing Dictionary for offline word checks. |
+
 ## Requirements
 
 - Windows 10 or later
