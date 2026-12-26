@@ -1,0 +1,13 @@
+{
+  "name": "stickman-productivity-overlay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A transparent screen overlay for a future stick man productivity app.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}
