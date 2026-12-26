@@ -1,13 +1,43 @@
+import ctypes
 import json
 import sys
 import time
+from ctypes import wintypes
 
 import win32api
 import win32con
 import win32gui
 
 POLL_INTERVAL = 0.008
+HC_ACTION = 0
+WH_MOUSE_LL = 14
 WM_MOUSEHWHEEL = 0x020E
+HOOKPROC = ctypes.WINFUNCTYPE(
+    ctypes.c_ssize_t,
+    ctypes.c_int,
+    wintypes.WPARAM,
+    wintypes.LPARAM,
+)
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+user32.SetWindowsHookExW.argtypes = [
+    ctypes.c_int,
+    HOOKPROC,
+    wintypes.HINSTANCE,
+    wintypes.DWORD,
+]
+user32.SetWindowsHookExW.restype = wintypes.HANDLE
+user32.CallNextHookEx.argtypes = [
+    wintypes.HANDLE,
+    ctypes.c_int,
+    wintypes.WPARAM,
+    wintypes.LPARAM,
+]
+user32.CallNextHookEx.restype = ctypes.c_ssize_t
+user32.UnhookWindowsHookEx.argtypes = [wintypes.HANDLE]
+user32.UnhookWindowsHookEx.restype = wintypes.BOOL
+kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 IGNORED_KEY_CODES = {
     win32con.VK_SHIFT,
     win32con.VK_CONTROL,
@@ -45,19 +75,22 @@ def record_inputs():
     previous_click_time = None
     click_count = 0
     double_click_interval = win32gui.GetDoubleClickTime() / 1000
-    mouse_hook = None
 
     def handle_mouse_message(code, message, data):
-        if code >= 0 and is_scroll_message(message):
-            emit({"type": "scroll"})
-        return win32gui.CallNextHookEx(mouse_hook, code, message, data)
+        if code >= HC_ACTION and is_scroll_message(message):
+            x, y = win32api.GetCursorPos()
+            emit({"type": "scroll", "x": x, "y": y})
+        return user32.CallNextHookEx(mouse_hook, code, message, data)
 
-    mouse_hook = win32gui.SetWindowsHookEx(
-        win32con.WH_MOUSE_LL,
-        handle_mouse_message,
-        win32api.GetModuleHandle(None),
+    mouse_hook_proc = HOOKPROC(handle_mouse_message)
+    mouse_hook = user32.SetWindowsHookExW(
+        WH_MOUSE_LL,
+        mouse_hook_proc,
+        kernel32.GetModuleHandleW(None),
         0,
     )
+    if not mouse_hook:
+        raise ctypes.WinError(ctypes.get_last_error())
 
     try:
         while True:
@@ -66,7 +99,8 @@ def record_inputs():
                 virtual_key for virtual_key in KEY_CODES if is_pressed(virtual_key)
             }
             for _ in current_keys - previous_keys:
-                emit({"type": "key_press"})
+                x, y = win32api.GetCursorPos()
+                emit({"type": "key_press", "x": x, "y": y})
             previous_keys = current_keys
 
             mouse_is_down = is_pressed(win32con.VK_LBUTTON)
@@ -93,7 +127,8 @@ def record_inputs():
             mouse_was_down = mouse_is_down
             time.sleep(POLL_INTERVAL)
     finally:
-        win32gui.UnhookWindowsHookEx(mouse_hook)
+        if not user32.UnhookWindowsHookEx(mouse_hook):
+            raise ctypes.WinError(ctypes.get_last_error())
 
 
 if __name__ == "__main__":

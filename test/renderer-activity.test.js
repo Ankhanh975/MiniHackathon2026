@@ -61,4 +61,8 @@ test("renders activity rewards with their labels and XP", () => {
     rendered.map((toast) => toast.children[3].textContent),
     ["+1 XP", "+2 XP", "+5 XP"],
   );
+  assert.deepEqual(
+    rendered.map((toast) => [toast.style.left, toast.style.top]),
+    [["200px", "200px"], ["200px", "200px"], ["200px", "200px"]],
+  );
 });

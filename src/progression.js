@@ -3,7 +3,7 @@ const activityRewards = {
     type: "typing",
     label: "TYPING",
     xp: 1,
-    cooldownMs: 1000,
+    cooldownMs: 0,
   },
   scroll: {
     type: "scroll",
@@ -20,8 +20,33 @@ const activityRewards = {
 };
 
 function getActivityReward(activityType) {
-  const reward = activityRewards[activityType];
-  return reward ? { ...reward } : undefined;
+  if (!Object.prototype.hasOwnProperty.call(activityRewards, activityType)) {
+    return undefined;
+  }
+
+  return { ...activityRewards[activityType] };
 }
 
-module.exports = { getActivityReward };
+function getTypingReward(keyPresses, position) {
+  const reward = getActivityReward("key_press");
+  if (
+    !reward ||
+    !Number.isInteger(keyPresses) ||
+    keyPresses < 1 ||
+    !position ||
+    !Number.isFinite(position.x) ||
+    !Number.isFinite(position.y)
+  ) {
+    return undefined;
+  }
+
+  return {
+    type: reward.type,
+    label: keyPresses === 1 ? reward.label : `${reward.label} x${keyPresses}`,
+    xp: reward.xp * keyPresses,
+    x: position.x,
+    y: position.y,
+  };
+}
+
+module.exports = { getActivityReward, getTypingReward };

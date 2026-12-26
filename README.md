@@ -8,7 +8,7 @@ The overlay follows the active application window, stays on top, and lets mouse 
 
 - Animated, colorful rewards for left-click combos.
 - Double-click: **10 XP**; triple-click: **25 XP**; each additional click adds **15 XP**.
-- Typing: **1 XP** at most once per second; scrolling: **2 XP** at most once every 350 ms; switching windows: **5 XP**.
+- Typing: **1 XP per key press**, batched into pop-ups every 500 ms; scrolling: **2 XP** at most once every 350 ms; switching windows: **5 XP**.
 - Transparent, click-through overlay that follows the active window.
 - Python input recorder using `win32api` to detect global mouse, keyboard, and scroll activity.
 - Keyboard input is reported only as generic key-press activity; key identities and typed text are not sent or saved.

@@ -2,7 +2,9 @@ const { app, BrowserWindow, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { getClickCelebration } = require("./click-celebration");
-const { getActivityReward } = require("./progression");
+const { getActivityReward, getTypingReward } = require("./progression");
+
+const TYPING_REWARD_BATCH_MS = 500;
 
 let overlayWindow;
 let activeWindowBounds;
@@ -10,6 +12,9 @@ let activeWindowId;
 let inputRecorder;
 let inputRecorderOutput = "";
 const lastActivityRewardAt = new Map();
+let pendingTypingKeyPresses = 0;
+let pendingTypingPosition;
+let typingRewardTimer;
 let shuttingDown = false;
 
 function createOverlayWindow() {
@@ -65,6 +70,7 @@ async function startTrackingActiveWindow() {
         target.owner.processId === process.pid ||
         !hasValidBounds(targetBounds)
       ) {
+        flushTypingReward();
         activeWindowBounds = undefined;
         overlayWindow.hide();
         return;
@@ -79,12 +85,17 @@ async function startTrackingActiveWindow() {
       };
 
       if (!hasValidBounds(bounds)) {
+        flushTypingReward();
         activeWindowBounds = undefined;
         overlayWindow.hide();
         return;
       }
 
-      const switchedWindows = activeWindowId !== undefined && activeWindowId !== target.id;
+      const switchedWindows =
+        activeWindowId !== undefined && activeWindowId !== target.id;
+      if (switchedWindows) {
+        flushTypingReward();
+      }
       overlayWindow.setBounds(bounds);
       activeWindowBounds = bounds;
       activeWindowId = target.id;
@@ -132,9 +143,17 @@ function handleMouseClick(event) {
   });
 }
 
-function handleActivityReward(activityType) {
+function handleActivityReward(activityType, event) {
   const reward = getActivityReward(activityType);
   if (!reward || !activeWindowBounds || !overlayWindow.isVisible()) {
+    return;
+  }
+
+  const position =
+    activityType === "window_switch"
+      ? { x: activeWindowBounds.width / 2, y: activeWindowBounds.height / 2 }
+      : getActivityPosition(event);
+  if (!position) {
     return;
   }
 
@@ -149,9 +168,71 @@ function handleActivityReward(activityType) {
     type: reward.type,
     label: reward.label,
     xp: reward.xp,
-    x: activeWindowBounds.width / 2,
-    y: activeWindowBounds.height / 2,
+    x: position.x,
+    y: position.y,
   });
+}
+
+function getActivityPosition(event) {
+  if (
+    !event ||
+    !Number.isFinite(event.x) ||
+    !Number.isFinite(event.y) ||
+    !activeWindowBounds
+  ) {
+    return undefined;
+  }
+
+  const point = screen.screenToDipPoint({ x: event.x, y: event.y });
+  if (
+    point.x < activeWindowBounds.x ||
+    point.y < activeWindowBounds.y ||
+    point.x >= activeWindowBounds.x + activeWindowBounds.width ||
+    point.y >= activeWindowBounds.y + activeWindowBounds.height
+  ) {
+    return undefined;
+  }
+
+  return {
+    x: point.x - activeWindowBounds.x,
+    y: point.y - activeWindowBounds.y,
+  };
+}
+
+function handleTypingActivity(event) {
+  const reward = getActivityReward("key_press");
+  const position = getActivityPosition(event);
+  if (!reward || !position || !overlayWindow.isVisible()) {
+    return;
+  }
+
+  pendingTypingKeyPresses += 1;
+  pendingTypingPosition = position;
+  if (!typingRewardTimer) {
+    typingRewardTimer = setTimeout(flushTypingReward, TYPING_REWARD_BATCH_MS);
+  }
+}
+
+function flushTypingReward() {
+  if (typingRewardTimer) {
+    clearTimeout(typingRewardTimer);
+    typingRewardTimer = undefined;
+  }
+  if (pendingTypingKeyPresses === 0) {
+    return;
+  }
+
+  const keyPresses = pendingTypingKeyPresses;
+  const position = pendingTypingPosition;
+  pendingTypingKeyPresses = 0;
+  pendingTypingPosition = undefined;
+
+  const reward = getTypingReward(keyPresses, position);
+  if (!reward || !activeWindowBounds || !overlayWindow.isVisible()) {
+    return;
+  }
+
+  overlayWindow.webContents.send("activity-reward", reward);
 }
 
 function handleInputRecorderEvent(event) {
@@ -166,12 +247,12 @@ function handleInputRecorderEvent(event) {
   }
 
   if (event.type === "key_press") {
-    handleActivityReward("key_press");
+    handleTypingActivity(event);
     return;
   }
 
   if (event.type === "scroll") {
-    handleActivityReward("scroll");
+    handleActivityReward("scroll", event);
     return;
   }
 
