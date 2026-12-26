@@ -5,6 +5,7 @@ const { getClickCelebration } = require("./click-celebration");
 const {
   getActivityReward,
   getReachedXpMilestones,
+  getScrollReward,
   getTypingReward,
 } = require("./progression");
 
@@ -19,6 +20,10 @@ const lastActivityRewardAt = new Map();
 let pendingTypingKeyPresses = 0;
 let pendingTypingPosition;
 let typingRewardTimer;
+let pendingScrollCount = 0;
+let pendingScrollPosition;
+let pendingScrollDirection;
+let scrollRewardTimer;
 let shuttingDown = false;
 let totalXp = 0;
 
@@ -76,6 +81,7 @@ async function startTrackingActiveWindow() {
         !hasValidBounds(targetBounds)
       ) {
         flushTypingReward();
+        flushScrollReward();
         activeWindowBounds = undefined;
         overlayWindow.hide();
         return;
@@ -91,6 +97,7 @@ async function startTrackingActiveWindow() {
 
       if (!hasValidBounds(bounds)) {
         flushTypingReward();
+        flushScrollReward();
         activeWindowBounds = undefined;
         overlayWindow.hide();
         return;
@@ -100,6 +107,7 @@ async function startTrackingActiveWindow() {
         activeWindowId !== undefined && activeWindowId !== target.id;
       if (switchedWindows) {
         flushTypingReward();
+        flushScrollReward();
       }
       overlayWindow.setBounds(bounds);
       activeWindowBounds = bounds;
@@ -165,6 +173,19 @@ function handleActivityReward(activityType, event) {
     return;
   }
 
+  if (activityType === "scroll") {
+    pendingScrollCount += 1;
+    pendingScrollPosition = position;
+    pendingScrollDirection = event.direction;
+    if (!scrollRewardTimer) {
+      scrollRewardTimer = setTimeout(
+        flushScrollReward,
+        reward.cooldownMs,
+      );
+    }
+    return;
+  }
+
   const now = Date.now();
   const lastRewardAt = lastActivityRewardAt.get(activityType);
   if (lastRewardAt !== undefined && now - lastRewardAt < reward.cooldownMs) {
@@ -180,6 +201,31 @@ function handleActivityReward(activityType, event) {
     y: position.y,
     ...(activityType === "scroll" ? { direction: event.direction } : {}),
   });
+  recordXpReward(reward.xp);
+}
+
+function flushScrollReward() {
+  if (scrollRewardTimer) {
+    clearTimeout(scrollRewardTimer);
+    scrollRewardTimer = undefined;
+  }
+  if (pendingScrollCount === 0) {
+    return;
+  }
+
+  const scrollCount = pendingScrollCount;
+  const position = pendingScrollPosition;
+  const direction = pendingScrollDirection;
+  pendingScrollCount = 0;
+  pendingScrollPosition = undefined;
+  pendingScrollDirection = undefined;
+
+  const reward = getScrollReward(scrollCount, position, direction);
+  if (!reward || !activeWindowBounds || !overlayWindow.isVisible()) {
+    return;
+  }
+
+  overlayWindow.webContents.send("activity-reward", reward);
   recordXpReward(reward.xp);
 }
 

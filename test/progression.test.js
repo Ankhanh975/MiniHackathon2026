@@ -3,6 +3,7 @@ const test = require("node:test");
 const {
   getActivityReward,
   getReachedXpMilestones,
+  getScrollReward,
   getTypingReward,
 } = require("../src/progression");
 
@@ -47,6 +48,28 @@ test("batches every keypress into the XP reward and keeps its cursor position", 
     y: 90,
   });
   assert.equal(getTypingReward(0, { x: 145, y: 90 }), undefined);
+});
+
+test("combines scroll events into one XP combo reward", () => {
+  assert.deepEqual(getScrollReward(1, { x: 145, y: 90 }, "down"), {
+    type: "scroll",
+    label: "SCROLL",
+    xp: 2,
+    x: 145,
+    y: 90,
+    direction: "down",
+    count: 1,
+  });
+  assert.deepEqual(getScrollReward(3, { x: 145, y: 90 }, "right"), {
+    type: "scroll",
+    label: "SCROLL COMBO x3",
+    xp: 6,
+    x: 145,
+    y: 90,
+    direction: "right",
+    count: 3,
+  });
+  assert.equal(getScrollReward(0, { x: 145, y: 90 }, "down"), undefined);
 });
 
 test("returns each 100 XP milestone crossed by a reward", () => {

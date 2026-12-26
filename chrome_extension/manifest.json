@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Google Docs Extension Test",
+  "version": "1.0.0",
+  "description": "A minimal extension test for Google Docs.",
+  "action": {
+    "default_title": "Google Docs Extension Test",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://docs.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

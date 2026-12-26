@@ -1,15 +1,15 @@
-# Click XP Overlay
+# Click Gold Overlay
 
-A Windows desktop overlay that adds a little game-like feedback to everyday computer use. Double-, triple-, and higher left-click combos, typing, scrolling, and switching windows trigger colorful animated XP rewards.
+A Windows desktop overlay that adds a little game-like feedback to everyday computer use. Double-, triple-, and higher left-click combos, typing, scrolling, and switching windows trigger colorful animated gold rewards.
 
 The overlay follows the active application window, stays on top, and lets mouse input pass through to the app underneath.
 
 ## Features
 
-- Single left-clicks show a pop-up without XP; left-click combos trigger animated XP rewards.
-- Double-click: **10 XP**; triple-click: **25 XP**; each additional click adds **15 XP**.
-- Typing: **1 XP per key press**, batched into pop-ups every 150 ms near the text caret (falling back to the mouse position when the app doesn't expose one); modifier-only presses don't count, and shortcut key presses with Ctrl, Alt, or Windows earn a separate **5 XP HOTKEY** pop-up; scrolling: **2 XP** at most once every 350 ms; switching windows: **5 XP**.
-- Fireworks celebrate each **100 XP** level milestone earned during an app run.
+- Single left-clicks show a pop-up without gold; left-click combos trigger animated gold rewards.
+- Double-click: **10 gold**; triple-click: **25 gold**; each additional click adds **15 gold**.
+- Typing: **1 gold per key press**, batched into pop-ups every 150 ms near the text caret (falling back to the mouse position when the app doesn't expose one); modifier-only presses don't count, and shortcut key presses with Ctrl, Alt, or Windows earn a separate **5 GOLD HOTKEY** pop-up; scrolling: **2 gold per scroll event**, combined into **SCROLL COMBO** pop-ups in 350 ms batches; switching windows: **5 gold**.
+- Fireworks celebrate each **100 gold** level milestone earned during an app run.
 - Transparent, click-through overlay that follows the active window.
 - Python input recorder using `win32api` to detect global mouse, keyboard, and scroll activity.
 - Keyboard input is reported only as generic key-press activity; key identities and typed text are not sent or saved.

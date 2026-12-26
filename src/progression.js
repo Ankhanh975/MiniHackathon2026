@@ -57,6 +57,33 @@ function getTypingReward(keyPresses, position) {
   };
 }
 
+function getScrollReward(scrollCount, position, direction) {
+  const reward = getActivityReward("scroll");
+  if (
+    !reward ||
+    !Number.isInteger(scrollCount) ||
+    scrollCount < 1 ||
+    !position ||
+    !Number.isFinite(position.x) ||
+    !Number.isFinite(position.y)
+  ) {
+    return undefined;
+  }
+
+  return {
+    type: reward.type,
+    label:
+      scrollCount === 1
+        ? reward.label
+        : `${reward.label} COMBO x${scrollCount}`,
+    xp: reward.xp * scrollCount,
+    x: position.x,
+    y: position.y,
+    direction,
+    count: scrollCount,
+  };
+}
+
 function getReachedXpMilestones(previousXp, nextXp) {
   if (
     !Number.isFinite(previousXp) ||
@@ -85,6 +112,7 @@ module.exports = {
   activityRewards,
   XP_PER_LEVEL,
   getActivityReward,
+  getScrollReward,
   getTypingReward,
   getReachedXpMilestones,
 };

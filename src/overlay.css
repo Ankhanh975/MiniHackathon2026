@@ -173,11 +173,11 @@ body {
   flex-direction: row;
   gap: 8px;
   padding: 6px 14px;
-  border: 1px solid rgb(157 232 255 / 72%);
+  border: 1px solid rgb(157 232 255 / 28%);
   border-radius: 999px;
   background: linear-gradient(110deg, rgb(14 69 110 / 92%), rgb(37 94 180 / 90%));
   box-shadow: 0 0 20px rgb(32 170 255 / 54%);
-  animation: scroll-flow 1.15s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+  animation: scroll-flow 1.3s cubic-bezier(0.2, 0.75, 0.3, 1) both;
 }
 
 .scroll::before {
@@ -224,11 +224,16 @@ body {
     transform: translate(
       calc(-50% - var(--scroll-shift-x, 0px)),
       calc(-100% - var(--scroll-shift-y, 0px))
-    ) scale(0.88);
+    ) scale(0.55);
   }
 
-  18%,
-  68% {
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1.15);
+  }
+
+  30%,
+  70% {
     opacity: 1;
     transform: translate(-50%, -100%) scale(1);
   }
@@ -238,7 +243,7 @@ body {
     transform: translate(
       calc(-50% + var(--scroll-shift-x, 0px)),
       calc(-100% + var(--scroll-shift-y, 0px))
-    ) scale(0.96);
+    ) scale(0.72);
   }
 }
 
@@ -283,7 +288,7 @@ body {
   background: transparent;
   text-align: left;
   transform: none;
-  animation: milestone-overlay 5.6s linear both;
+  animation: milestone-overlay 10s linear both;
 }
 
 .milestone::before,
@@ -310,7 +315,7 @@ body {
   background: linear-gradient(120deg, rgb(87 27 99 / 94%), rgb(125 48 36 / 92%));
   box-shadow: 0 0 30px rgb(255 105 26 / 62%), inset 0 0 22px rgb(255 195 64 / 24%);
   text-align: left;
-  animation: milestone-slide-down 5.6s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+  animation: milestone-slide-down 10s cubic-bezier(0.2, 0.75, 0.3, 1) both;
 }
 
 .milestone .sparkles {
@@ -433,35 +438,6 @@ body {
     transform: var(--flow-transform-0, translate(-50%, calc(-100% + 6px))) scale(0.55);
   }
 
-  @keyframes milestone-overlay {
-    0%,
-    94% {
-      opacity: 1;
-    }
-
-    100% {
-      opacity: 0;
-    }
-  }
-
-  @keyframes milestone-slide-down {
-    0% {
-      opacity: 0;
-      transform: translate(-24px, -150%);
-    }
-
-    12%,
-    78% {
-      opacity: 1;
-      transform: translate(0, 0);
-    }
-
-    100% {
-      opacity: 0;
-      transform: translate(0, -12px);
-    }
-  }
-
   16% {
     opacity: 1;
     transform: var(--flow-transform-1, translate(-50%, calc(-100% - 25px))) scale(1.12);
@@ -479,6 +455,35 @@ body {
   100% {
     opacity: 0;
     transform: var(--flow-transform-4, translate(-50%, calc(-100% - 38px))) scale(0.96);
+  }
+}
+
+@keyframes milestone-overlay {
+  0%,
+  94% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes milestone-slide-down {
+  0% {
+    opacity: 0;
+    transform: translate(-24px, -150%);
+  }
+
+  6%,
+  88% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(0, -12px);
   }
 }
 

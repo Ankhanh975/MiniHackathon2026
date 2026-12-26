@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-test("renders activity rewards with their labels and XP", () => {
+test("renders activity rewards with their labels and gold amounts", () => {
   const rendered = [];
   let activityRewardHandler;
   let mouseClickCelebrationHandler;
@@ -61,11 +61,12 @@ test("renders activity rewards with their labels and XP", () => {
     { type: "typing", label: "TYPING", xp: 1, x: 200, y: 200 },
     {
       type: "scroll",
-      label: "SCROLL",
-      xp: 2,
+      label: "SCROLL COMBO x3",
+      xp: 6,
       x: 200,
       y: 200,
       direction: "down",
+      count: 3,
     },
     { type: "window_switch", label: "WINDOW SWITCH", xp: 5, x: 200, y: 200 },
     {
@@ -90,11 +91,15 @@ test("renders activity rewards with their labels and XP", () => {
 
   assert.equal(rendered.length, 7);
   assert.deepEqual(
-    rendered.map((toast) => toast.children[2].textContent),
+    rendered.map((toast) =>
+      toast.className.includes("milestone")
+        ? toast.children[1].children[1].textContent
+        : toast.children[2].textContent,
+    ),
     [
       "TYPING",
       "TYPING",
-      "SCROLL",
+      "SCROLL COMBO x3",
       "WINDOW SWITCH",
       "LEVEL UP!",
       "HOTKEY",
@@ -103,15 +108,19 @@ test("renders activity rewards with their labels and XP", () => {
   );
   assert.deepEqual(
     rendered.map((toast) =>
-      toast.children[3] ? toast.children[3].textContent : undefined,
+      toast.className.includes("milestone")
+        ? toast.children[1].children[2].textContent
+        : toast.children[3]
+          ? toast.children[3].textContent
+          : undefined,
     ),
     [
-      "+1 XP",
-      "+1 XP",
-      "+2 XP",
-      "+5 XP",
-      "LEVEL 1 - 100 XP",
-      "+5 XP",
+      "+1 GOLD",
+      "+1 GOLD",
+      "+6 GOLD",
+      "+5 GOLD",
+      "LEVEL 1 - 100 GOLD",
+      "+5 GOLD",
       undefined,
     ],
   );
@@ -129,9 +138,9 @@ test("renders activity rewards with their labels and XP", () => {
   );
   assert.equal(rendered[0].className, "celebration typing typing-palette-0");
   assert.equal(rendered[1].className, "celebration typing typing-palette-1");
-  assert.equal(rendered[2].className, "celebration scroll");
+  assert.equal(rendered[2].className, "celebration scroll combo");
   assert.equal(rendered[2].style.properties["--scroll-shift-x"], "0px");
-  assert.equal(rendered[2].style.properties["--scroll-shift-y"], "64px");
+  assert.equal(rendered[2].style.properties["--scroll-shift-y"], "120px");
   assert.deepEqual(
     rendered[2].children[0].children.map((arrow) => arrow.textContent),
     ["↓", "↓", "↓"],

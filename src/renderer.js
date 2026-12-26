@@ -1,10 +1,10 @@
 const celebrationLayer = document.getElementById("celebrations");
 let typingPaletteIndex = 0;
 const scrollDirections = {
-  up: { arrow: "↑", x: 0, y: -64 },
-  down: { arrow: "↓", x: 0, y: 64 },
-  left: { arrow: "←", x: -64, y: 0 },
-  right: { arrow: "→", x: 64, y: 0 },
+  up: { arrow: "↑", x: 0, y: -120 },
+  down: { arrow: "↓", x: 0, y: 120 },
+  left: { arrow: "←", x: -120, y: 0 },
+  right: { arrow: "→", x: 120, y: 0 },
 };
 const celebrationContent = {
   double: { label: "DOUBLE!", sparkles: "✦ ✦", className: "double" },
@@ -29,7 +29,9 @@ function showCelebration(celebration) {
   }
 
   const toast = document.createElement("div");
-  toast.className = `celebration ${content.className}`;
+  const isScrollCombo =
+    celebration.type === "scroll" && celebration.count > 1;
+  toast.className = `celebration ${content.className}${isScrollCombo ? " combo" : ""}`;
   if (celebration.type === "milestone") {
     toast.style.left = "0";
     toast.style.top = "0";
@@ -130,8 +132,8 @@ function showCelebration(celebration) {
     points.className = "points";
     points.textContent =
       celebration.type === "milestone"
-        ? `LEVEL ${celebration.level} - ${celebration.xp} XP`
-        : `+${celebration.xp} XP`;
+        ? `LEVEL ${celebration.level} - ${celebration.xp} GOLD`
+        : `+${celebration.xp} GOLD`;
     if (celebrationContentElement) {
       celebrationContentElement.append(points);
     } else {
@@ -143,7 +145,11 @@ function showCelebration(celebration) {
     toastChildren.push(celebrationContentElement);
   }
   toast.append(...toastChildren);
-  toast.addEventListener("animationend", () => toast.remove(), { once: true });
+  toast.addEventListener("animationend", (event) => {
+    if (event.target === toast) {
+      toast.remove();
+    }
+  });
   celebrationLayer.append(toast);
 }
 
