@@ -1,7 +1,8 @@
 """Reports the length of each word typed in any app on Windows.
 
-Only the length of the current word is kept. Which keys were pressed is never
-stored, sent or saved. Needs nothing beyond Python itself.
+Only the length of the current word is kept. The one key that is reported by
+itself is the period, for the Plasma item. Which keys were pressed is never
+stored or saved. Needs nothing beyond Python itself.
 """
 
 import ctypes
@@ -15,8 +16,10 @@ WH_KEYBOARD_LL = 13
 WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x104, 0x105
 
 VK_BACK, VK_SPACE, VK_PACKET = 0x08, 0x20, 0xE7
-VK_CONTROL, VK_MENU, VK_RMENU, VK_LWIN, VK_RWIN = 0x11, 0x12, 0xA5, 0x5B, 0x5C
-MODIFIER_KEYS = {0x10, VK_CONTROL, VK_MENU, 0x14, VK_LWIN, VK_RWIN, *range(0xA0, 0xA6)}
+VK_SHIFT, VK_CONTROL, VK_MENU, VK_RMENU = 0x10, 0x11, 0x12, 0xA5
+VK_LWIN, VK_RWIN = 0x5B, 0x5C
+VK_DECIMAL, VK_OEM_PERIOD = 0x6E, 0xBE
+MODIFIER_KEYS = {VK_SHIFT, VK_CONTROL, VK_MENU, 0x14, VK_LWIN, VK_RWIN, *range(0xA0, 0xA6)}
 CHARACTER_KEYS = {
     *range(0x30, 0x3A),  # digits
     *range(0x41, 0x5B),  # letters
@@ -34,6 +37,12 @@ class WordTracker:
     def __init__(self):
         self.length = 0
         self.held_keys = set()
+
+    def is_period(self, key, shortcut=False, shift=False):
+        """Call before press(), so that holding the key down counts once."""
+        if shortcut or key in self.held_keys:
+            return False
+        return key == VK_DECIMAL or (key == VK_OEM_PERIOD and not shift)
 
     def press(self, key, shortcut=False):
         """Returns the word's length when this key finishes a word."""
@@ -128,9 +137,13 @@ def record_words():
             if window != active_window:
                 active_window = window
                 tracker.length = 0
-            length = tracker.press(key, is_shortcut())
+            shortcut = is_shortcut()
+            period = tracker.is_period(key, shortcut, is_down(VK_SHIFT))
+            length = tracker.press(key, shortcut)
             if length:
                 emit({"type": "word", "length": length})
+            elif period:
+                emit({"type": "period"})
             elif key not in MODIFIER_KEYS:
                 emit({"type": "key"})
         return result

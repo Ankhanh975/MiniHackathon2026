@@ -2,7 +2,7 @@
 
 A Windows desktop overlay that makes everyday computer use feel like a game. It has two parts:
 
-- **Word score panel** (`word-score`): each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score. [Rules and settings](word-score/README.md)
+- **Word score panel** (`word-score`): each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score. Spend the score in the shop on items that add chips and multiplier. [Rules and settings](word-score/README.md)
 - **Pop-ups** (`src`): click combos, hotkeys, scrolling and switching windows add points straight to the same score. [Points](src/README.md)
 
 The numbers are in `word-score/settings.js`. The app never stores or sends which keys you press.
@@ -33,7 +33,7 @@ $env:PYTHON = "C:\Path\To\python.exe"
 npm start
 ```
 
-Drag the panel to move it. To reset the score or quit, right-click the blue and red icon in the system tray.
+Drag the panel to move it. To reset the score and items or quit, right-click the blue and red icon in the system tray.
 
 ## Tests
 

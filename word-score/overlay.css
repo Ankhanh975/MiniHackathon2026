@@ -106,3 +106,96 @@ main {
   transform: scaleX(0);
   transform-origin: left;
 }
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  /* Buttons take clicks. Everywhere else drags the panel. */
+  -webkit-app-region: no-drag;
+}
+
+#shop-button {
+  height: 32px;
+  background: #b85c00;
+  box-shadow: 0 3px 0 #7a3d00;
+}
+
+#shop-button:hover {
+  background: #cc6a08;
+}
+
+#shop {
+  height: 304px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #151929;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tabs button {
+  height: 28px;
+  background: #262c47;
+  color: #b9c0dc;
+}
+
+.tabs button[aria-selected="true"] {
+  background: #5a50d6;
+  color: #fff;
+}
+
+#items {
+  display: grid;
+  gap: 6px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  height: 58px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #262c47;
+}
+
+.item-name {
+  font-size: 15px;
+}
+
+.item-description {
+  grid-column: 1 / -1;
+  color: #b9c0dc;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.item button {
+  min-width: 72px;
+  height: 26px;
+  background: #23804a;
+}
+
+.item button:hover {
+  background: #2a9657;
+}
+
+.item button:disabled {
+  background: #3a4160;
+  color: #b9c0dc;
+  cursor: default;
+}

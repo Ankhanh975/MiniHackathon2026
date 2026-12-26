@@ -4,22 +4,33 @@ const { ScoreGame } = require("./score-game");
 
 const settings = {
   pauseMs: 3000,
-  startingMultiplier: 0,
-  nextMultiplier: (multiplier) => multiplier + 1,
+  startingMultiplier: 1,
+  shop: {
+    hands: { price: 100, priceGrowth: 1.5, chipsPerWord: 1 },
+    streak: { price: 500, maxLevel: 1, step: 0.1, maxStep: 1 },
+    plasma: { price: 1000, maxLevel: 1 },
+    even: { price: 300, maxLevel: 1, everyWords: 2, multiplier: 1 },
+  },
 };
 
-function startGame(t, score) {
+function typeWords(game, count, length = 5) {
+  for (let i = 0; i < count; i += 1) {
+    game.wordFinished(length);
+  }
+}
+
+function startGame(t, score, items) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const events = [];
-  const game = new ScoreGame({ settings, score, onChange: (e) => events.push(e) });
+  const game = new ScoreGame({ settings, score, items, onChange: (e) => events.push(e) });
   return { game, events };
 }
 
-test("a word adds its length to the chips and raises the multiplier", (t) => {
+test("without items, a word adds its length to the chips and the multiplier stays 1", (t) => {
   const { game } = startGame(t);
   game.wordFinished(5);
   game.wordFinished(3);
-  assert.deepEqual([game.chips, game.multiplier, game.score], [8, 2, 0]);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [8, 1, 0]);
 });
 
 test("a pause adds chips x multiplier to the score and starts a new round", (t) => {
@@ -29,8 +40,8 @@ test("a pause adds chips x multiplier to the score and starts a new round", (t) 
   t.mock.timers.tick(2999);
   assert.equal(game.score, 100);
   t.mock.timers.tick(1);
-  assert.deepEqual([game.chips, game.multiplier, game.score], [0, 0, 116]);
-  assert.equal(events.at(-1).points, 16);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [0, 1, 108]);
+  assert.equal(events.at(-1).points, 8);
 });
 
 test("typing part of a word restarts the pause", (t) => {
@@ -51,12 +62,13 @@ test("nothing is scored when no word was finished", (t) => {
   assert.deepEqual(events, []);
 });
 
-test("reset clears the score and cancels the round", (t) => {
-  const { game } = startGame(t, 50);
+test("reset clears the score and items and cancels the round", (t) => {
+  const { game } = startGame(t, 50, { hands: 2 });
   game.wordFinished(4);
   game.reset();
   t.mock.timers.tick(10000);
-  assert.deepEqual([game.chips, game.multiplier, game.score], [0, 0, 0]);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [0, 1, 0]);
+  assert.deepEqual([game.earned, game.items], [0, {}]);
 });
 
 test("points from the pop-ups go straight to the score and leave the round alone", (t) => {
@@ -67,4 +79,75 @@ test("points from the pop-ups go straight to the score and leave the round alone
   assert.equal(events.at(-1).type, "points");
   t.mock.timers.tick(3000);
   assert.equal(game.score, 129);
+});
+
+test("Hands adds 1 chip per word for each one bought", (t) => {
+  const { game } = startGame(t, 0, { hands: 3 });
+  typeWords(game, 2);
+  assert.deepEqual([game.chips, game.multiplier], [16, 1]);
+});
+
+test("Even# adds 1 to the multiplier every 2 words", (t) => {
+  const { game } = startGame(t, 0, { even: 1 });
+  const multipliers = [1, 2, 3, 4, 5].map(() => {
+    game.wordFinished(5);
+    return game.multiplier;
+  });
+  assert.deepEqual(multipliers, [1, 2, 2, 3, 3]);
+});
+
+test("Streak raises the multiplier faster with each word, up to a limit", (t) => {
+  const { game } = startGame(t, 0, { streak: 1 });
+  typeWords(game, 3);
+  assert.equal(game.multiplier, 1.6);
+  typeWords(game, 7);
+  assert.equal(game.multiplier, 6.5);
+  typeWords(game, 2);
+  assert.equal(game.multiplier, 8.5);
+});
+
+test("the streak starts again after the pause", (t) => {
+  const { game } = startGame(t, 0, { streak: 1 });
+  typeWords(game, 5);
+  t.mock.timers.tick(3000);
+  game.wordFinished(5);
+  assert.equal(game.multiplier, 1.1);
+});
+
+test("Plasma balances chips and multiplier on a period, then the pause scores them", (t) => {
+  const { game, events } = startGame(t, 0, { plasma: 1, even: 1 });
+  typeWords(game, 4);
+  game.periodPressed();
+  assert.deepEqual([game.chips, game.multiplier, game.score], [11.5, 11.5, 0]);
+  assert.equal(events.at(-1).type, "balanced");
+  t.mock.timers.tick(3000);
+  assert.equal(game.score, 132);
+});
+
+test("a period without Plasma only counts as typing", (t) => {
+  const { game, events } = startGame(t);
+  game.periodPressed();
+  assert.deepEqual(events, []);
+  typeWords(game, 2);
+  game.periodPressed();
+  assert.deepEqual([game.chips, game.multiplier], [10, 1]);
+  assert.equal(events.at(-1).type, "typing");
+});
+
+test("buying takes the price from the score but not from the points earned", (t) => {
+  const { game } = startGame(t, 260);
+  assert.equal(game.buy("hands"), true);
+  assert.equal(game.buy("hands"), true);
+  assert.deepEqual([game.score, game.earned, game.items], [10, 260, { hands: 2 }]);
+  assert.equal(game.shopItems()[0].price, 225);
+});
+
+test("the shop refuses unknown, unaffordable and sold-out items", (t) => {
+  const { game, events } = startGame(t, 700);
+  assert.equal(game.buy("plasma"), false);
+  assert.equal(game.buy("toString"), false);
+  assert.equal(game.buy("even"), true);
+  assert.equal(game.buy("even"), false);
+  assert.equal(game.score, 400);
+  assert.equal(events.length, 1);
 });

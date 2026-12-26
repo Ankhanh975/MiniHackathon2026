@@ -1,5 +1,5 @@
 // The word score panel: chips, multiplier and score. src/main.js starts it.
-const { app, BrowserWindow, Menu, Tray, dialog, nativeImage, screen } = require("electron");
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,32 +8,44 @@ const { getPythonPath } = require("../src/python-path");
 const { ScoreGame } = require("./score-game");
 const settings = require("./settings");
 
-const WINDOW = { width: 300, height: 210, margin: 16 };
+const WINDOW = { width: 300, height: 236, margin: 16 };
+const SHOP_HEIGHT = 312;
 
 let panel;
 let tray;
 let recorder;
 let quitting = false;
+// How far the open shop pushed the panel up to stay on the screen.
+let shopShift = 0;
+let shopOpen = false;
 
 function scoreFile() {
   return path.join(app.getPath("userData"), "score.json");
 }
 
-function loadScore() {
+function loadProgress() {
   try {
-    const { score } = JSON.parse(fs.readFileSync(scoreFile(), "utf8"));
-    return Number.isFinite(score) ? score : 0;
+    const saved = JSON.parse(fs.readFileSync(scoreFile(), "utf8"));
+    const score = Number.isFinite(saved.score) ? saved.score : 0;
+    // Files from before the shop hold only the score.
+    const earned = Number.isFinite(saved.earned) ? saved.earned : score;
+    const items = Object.fromEntries(
+      Object.entries(saved.items ?? {}).filter(
+        ([id, level]) => Object.hasOwn(settings.shop, id) && Number.isInteger(level) && level > 0,
+      ),
+    );
+    return { score, earned, items };
   } catch (error) {
     if (error.code !== "ENOENT") {
       console.error("Unable to read the saved score, starting at 0:", error);
     }
-    return 0;
+    return { score: 0, earned: 0, items: {} };
   }
 }
 
-function saveScore(score) {
+function saveProgress(progress) {
   try {
-    fs.writeFileSync(scoreFile(), JSON.stringify({ score }));
+    fs.writeFileSync(scoreFile(), progress);
   } catch (error) {
     console.error("Unable to save the score:", error);
   }
@@ -65,6 +77,24 @@ function createPanel() {
   return panel.loadFile(path.join(__dirname, "overlay.html"));
 }
 
+// The window only covers the shop while it is open, so it never blocks clicks
+// on the app underneath.
+function showShop(open) {
+  if (open === shopOpen) {
+    return;
+  }
+  shopOpen = open;
+  const bounds = panel.getBounds();
+  const height = WINDOW.height + (open ? SHOP_HEIGHT : 0);
+  if (open) {
+    const { workArea } = screen.getDisplayMatching(bounds);
+    const lowestY = Math.max(workArea.y, workArea.y + workArea.height - height);
+    shopShift = Math.max(0, bounds.y - lowestY);
+  }
+  const y = bounds.y + (open ? -shopShift : shopShift);
+  panel.setBounds({ x: bounds.x, y, width: WINDOW.width, height });
+}
+
 function createTray(game) {
   // A square that is half chips blue, half multiplier red (pixels are BGRA).
   const size = 16;
@@ -76,7 +106,7 @@ function createTray(game) {
   tray.setToolTip("Word Score");
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Reset score", click: () => game.reset() },
+      { label: "Reset score and items", click: () => game.reset() },
       { label: "Quit", click: () => app.quit() },
     ]),
   );
@@ -103,6 +133,8 @@ function startRecorder(game) {
     const event = JSON.parse(line);
     if (event.type === "word") {
       game.wordFinished(event.length);
+    } else if (event.type === "period") {
+      game.periodPressed();
     } else if (event.type === "key") {
       game.keyPressed();
     }
@@ -123,21 +155,33 @@ function startRecorder(game) {
 // Returns the game, so the pop-ups can add their points to the same score.
 async function startWordPanel({ onScoreRaised }) {
   await createPanel();
-  let savedScore = loadScore();
+  const progress = loadProgress();
+  let savedEarned = progress.earned;
+  let savedProgress = JSON.stringify(progress);
   const game = new ScoreGame({
     settings,
-    score: savedScore,
+    ...progress,
     onChange(event) {
-      if (event.score !== savedScore) {
-        saveScore(event.score);
+      const { score, earned, items } = game;
+      const newProgress = JSON.stringify({ score, earned, items });
+      if (newProgress !== savedProgress) {
+        saveProgress(newProgress);
+        savedProgress = newProgress;
       }
-      panel.webContents.send("game-event", { ...event, pauseMs: settings.pauseMs });
-      if (event.score > savedScore) {
-        onScoreRaised(savedScore, event.score);
+      panel.webContents.send("game-event", {
+        ...event,
+        pauseMs: settings.pauseMs,
+        shop: game.shopItems(),
+      });
+      // Levels follow the points earned, so buying never lowers them.
+      if (earned > savedEarned) {
+        onScoreRaised(savedEarned, earned);
       }
-      savedScore = event.score;
+      savedEarned = earned;
     },
   });
+  ipcMain.on("buy", (_event, id) => game.buy(id));
+  ipcMain.on("show-shop", (_event, open) => showShop(open === true));
   game.report("start");
   panel.showInactive();
   createTray(game);

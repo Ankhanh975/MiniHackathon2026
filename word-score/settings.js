@@ -4,12 +4,43 @@ module.exports = {
   pauseMs: 3000,
 
   // The multiplier at the start of every round.
-  startingMultiplier: 0,
+  // Only items from the shop raise it.
+  startingMultiplier: 1,
 
-  // Placeholder rule: every word raises the multiplier by 1.
-  // wordLength is there for rules such as "long words are worth more".
-  nextMultiplier(multiplier, wordLength) {
-    return multiplier + 1;
+  // Items are bought with the score. If you change what an item does, change
+  // its description too. An item without maxLevel can be bought again and again,
+  // and its price is multiplied by priceGrowth each time.
+  shop: {
+    hands: {
+      name: "Hands",
+      description: "+1 chip per word",
+      price: 100,
+      priceGrowth: 1.5,
+      chipsPerWord: 1,
+    },
+    streak: {
+      name: "Streak",
+      description: "Each word in a row adds more multiplier",
+      price: 500,
+      maxLevel: 1,
+      // The first word adds 0.1, the second 0.2 and so on, up to 1 per word.
+      step: 0.1,
+      maxStep: 1,
+    },
+    plasma: {
+      name: "Plasma",
+      description: "Press . to balance chips and multiplier",
+      price: 1000,
+      maxLevel: 1,
+    },
+    even: {
+      name: "Even#",
+      description: "+1 multiplier every 2 words",
+      price: 300,
+      maxLevel: 1,
+      everyWords: 2,
+      multiplier: 1,
+    },
   },
 
   // Points that go straight to the score, without the multiplier.
@@ -21,6 +52,7 @@ module.exports = {
     windowSwitch: 5,
   },
 
-  // Fireworks every time the score passes a multiple of this.
+  // Fireworks every time the total points earned pass a multiple of this.
+  // Buying items does not lower that total.
   pointsPerLevel: 1000,
 };
