@@ -4,6 +4,8 @@ A Windows desktop overlay that turns writing into points, in any app. Each word 
 
 The app is in the `word-score` folder. Its [README](word-score/README.md) explains the rules, how to change them and what is saved.
 
+The `chrome_extension` folder holds a separate test extension for Google Docs. See its [README](chrome_extension/README.md).
+
 ## Requirements
 
 - Windows 10 or later
