@@ -16,6 +16,19 @@ function showCelebration(celebration) {
   toast.style.left = `${Math.max(100, Math.min(window.innerWidth - 100, celebration.x))}px`;
   toast.style.top = `${Math.max(84, celebration.y)}px`;
 
+  const particles = document.createElement("span");
+  particles.className = "particles";
+  for (let index = 0; index < 8; index += 1) {
+    const particle = document.createElement("span");
+    particle.className = "particle";
+    particle.style.setProperty("--particle-angle", `${index * 45}deg`);
+    particle.style.setProperty("--particle-distance", `${24 + (index % 3) * 9}px`);
+    particles.append(particle);
+  }
+
+  const ring = document.createElement("span");
+  ring.className = "burst-ring";
+
   const sparkles = document.createElement("span");
   sparkles.className = "sparkles";
   sparkles.textContent = content.sparkles;
@@ -28,7 +41,7 @@ function showCelebration(celebration) {
   points.className = "points";
   points.textContent = `+${celebration.xp} XP`;
 
-  toast.append(sparkles, label, points);
+  toast.append(particles, ring, sparkles, label, points);
   toast.addEventListener("animationend", () => toast.remove(), { once: true });
   celebrationLayer.append(toast);
 }
