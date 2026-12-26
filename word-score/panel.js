@@ -10,9 +10,8 @@ const { PopupSettings } = require("./popups");
 const { ScoreGame } = require("./score-game");
 const settings = require("./settings");
 
-const WINDOW = { width: 300, height: 268, margin: 16 };
-const SHOP_HEIGHT = 432;
-const MINIMIZED = { width: 190, height: 48 };
+// The size until the panel has measured itself.
+const WINDOW = { width: 300, height: 344, margin: 16 };
 
 let panel;
 let tray;
@@ -33,7 +32,7 @@ function loadProgress() {
     const earned = Number.isFinite(saved.earned) ? saved.earned : score;
     const items = Object.fromEntries(
       Object.entries(saved.items ?? {}).filter(
-        ([id, level]) => Object.hasOwn(settings.shop, id) && Number.isInteger(level) && level > 0,
+        ([id, level]) => Object.hasOwn(settings.items, id) && Number.isInteger(level) && level > 0,
       ),
     );
     const rounds = Array.isArray(saved.rounds) ? saved.rounds.filter(Number.isFinite) : [];
@@ -82,13 +81,12 @@ function createPanel() {
 }
 
 // The window is only as big as what it shows, so it never blocks clicks on the
-// app underneath.
-function resizePanel({ shopOpen, minimized }) {
-  const { width, height } = minimized
-    ? MINIMIZED
-    : { width: WINDOW.width, height: WINDOW.height + (shopOpen ? SHOP_HEIGHT : 0) };
+// app underneath. On a small screen the panel scrolls instead.
+function resizePanel(size) {
   const bounds = panel.getBounds();
   const { workArea } = screen.getDisplayMatching(bounds);
+  const width = Math.round(size.width);
+  const height = Math.min(Math.round(size.height), workArea.height);
   // Go back to where the panel was before it was pushed, then push it as needed.
   const x = bounds.x + shift.x;
   const y = bounds.y + shift.y;
@@ -171,6 +169,8 @@ function startRecorder(game) {
 async function startWordPanel({ onScoreRaised }) {
   const popups = new PopupSettings(path.join(app.getPath("userData"), "settings.json"));
   ipcMain.handle("get-popups", () => popups.list());
+  // Before the panel loads, because it sends its size at once.
+  ipcMain.on("resize", (_event, size) => resizePanel(size));
   await createPanel();
   const progress = loadProgress();
   let savedEarned = progress.earned;
@@ -189,7 +189,7 @@ async function startWordPanel({ onScoreRaised }) {
         ...event,
         levelUp: earned > savedEarned && Boolean(getReachedLevel(savedEarned, earned)),
         pauseMs: settings.pauseMs,
-        shop: game.shopItems(),
+        shop: game.shop(),
       });
       if (event.type === "scored" || event.type === "reset") {
         recorder?.stdin.write("round ended\n");
@@ -201,8 +201,8 @@ async function startWordPanel({ onScoreRaised }) {
       savedEarned = earned;
     },
   });
-  ipcMain.on("buy", (_event, id) => game.buy(id));
-  ipcMain.on("resize", (_event, view) => resizePanel(view));
+  ipcMain.on("open-chest", (_event, id) => game.openChest(id));
+  ipcMain.on("sell", (_event, id) => game.sell(id));
   ipcMain.on("close", () => app.quit());
   ipcMain.on("set-popup", (_event, id, on) => popups.set(id, on === true));
   game.report("start");

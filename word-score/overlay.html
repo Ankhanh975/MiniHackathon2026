@@ -28,13 +28,16 @@
         </div>
         <div class="pause"><div id="pause-bar"></div></div>
       </section>
-      <button id="shop-button" type="button" aria-expanded="false">Shop</button>
-      <section id="shop" hidden>
+      <button class="section-button" type="button" aria-expanded="false" aria-controls="shop">Shop</button>
+      <section id="shop" class="section" hidden>
         <div class="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected="true" aria-controls="items">Items</button>
+          <button type="button" role="tab" aria-selected="true" aria-controls="chests">Chests</button>
           <button type="button" role="tab" aria-selected="false" aria-controls="settings">Settings</button>
         </div>
-        <div id="items" role="tabpanel"></div>
+        <div id="chests" role="tabpanel">
+          <div id="chest-list"></div>
+          <div id="reveal" role="status">Open a chest to get an item</div>
+        </div>
         <div id="settings" role="tabpanel" hidden>
           <label class="switch">Sound effects
             <input type="checkbox" role="switch" id="sound-enabled" checked />
@@ -47,9 +50,12 @@
           <div class="settings-note">Hidden pop-ups still give points.</div>
         </div>
       </section>
+      <button class="section-button" type="button" aria-expanded="false" aria-controls="items">Items</button>
+      <section id="items" class="section" hidden></section>
     </main>
-    <script src="fire.js"></script>
     <script src="sounds.js"></script>
+    <script src="fire-sound.js"></script>
+    <script src="fire.js"></script>
     <script src="overlay.js"></script>
   </body>
 </html>

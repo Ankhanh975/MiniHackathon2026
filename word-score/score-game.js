@@ -1,14 +1,15 @@
-// Keeps the chips, multiplier, score and shop items, and scores the round after a pause.
+// Keeps the chips, multiplier, score and items, and scores the round after a pause.
 class ScoreGame {
   // rounds holds the points of the latest rounds, for the fire.
   // earned is every point ever scored. Buying lowers the score but never this.
-  constructor({ settings, score = 0, earned = score, items = {}, rounds = [], onChange }) {
+  constructor({ settings, score = 0, earned = score, items = {}, rounds = [], onChange, random = Math.random }) {
     this.settings = settings;
     this.score = score;
     this.earned = earned;
     this.items = { ...items };
     this.rounds = [...rounds];
     this.onChange = onChange;
+    this.random = random;
     this.startRound();
   }
 
@@ -33,19 +34,18 @@ class ScoreGame {
   // chips, but ends the streak and puts the multiplier back to its start.
   // repeated means that it was already typed in this round.
   wordFinished(length, valid = true, repeated = false) {
-    const { hands, streak, even, doppelganger } = this.settings.shop;
-    const doubled = valid && repeated && this.level("doppelganger") > 0;
+    const { streak, even, doppelganger } = this.settings.items;
+    const doubled = valid && repeated && this.owns("doppelganger");
     this.roundWords += 1;
-    const points = length + this.level("hands") * hands.chipsPerWord;
-    this.chips = roundToCents(this.chips + points);
+    this.chips = roundToCents(this.chips + length);
 
     if (valid) {
       this.words += 1;
       let raise = 0;
-      if (this.level("streak")) {
+      if (this.owns("streak")) {
         raise += Math.min(this.words * streak.step, streak.maxStep);
       }
-      if (this.level("even") && this.words % even.everyWords === 0) {
+      if (this.owns("even") && this.words % even.everyWords === 0) {
         raise += even.multiplier;
       }
       if (doubled) {
@@ -58,13 +58,13 @@ class ScoreGame {
     }
 
     this.restartPause();
-    this.report("word", { points, valid, doubled });
+    this.report("word", { points: length, valid, doubled });
   }
 
   // Doom scroller works once per round. Scrolling does not restart the pause.
   scrolled() {
-    const { minWords, multiplier } = this.settings.shop.doomScroller;
-    if (this.doomScrolled || this.roundWords < minWords || !this.level("doomScroller")) {
+    const { minWords, multiplier } = this.settings.items.doomScroller;
+    if (this.doomScrolled || this.roundWords < minWords || !this.owns("doomScroller")) {
       return;
     }
     this.doomScrolled = true;
@@ -73,7 +73,7 @@ class ScoreGame {
   }
 
   periodPressed() {
-    if (this.chips === 0 || !this.level("plasma")) {
+    if (this.chips === 0 || !this.owns("plasma")) {
       this.keyPressed();
       return;
     }
@@ -91,10 +91,10 @@ class ScoreGame {
 
   // The chips that are scored, with Stuntman's chips added.
   finalChips() {
-    if (this.chips === 0 || !this.level("stuntman")) {
+    if (this.chips === 0 || !this.owns("stuntman")) {
       return this.chips;
     }
-    return roundToCents(this.chips + this.settings.shop.stuntman.chips);
+    return roundToCents(this.chips + this.settings.items.stuntman.chips);
   }
 
   roundPoints() {
@@ -121,47 +121,87 @@ class ScoreGame {
     this.earned += points;
   }
 
-  // True while this round is worth far more than the average recent round.
-  onFire() {
-    const { timesAverage, minRounds } = this.settings.fire;
+  // 0 is no fire. It grows the further this round is above the average recent one.
+  fireLevel() {
+    const { levels, minRounds } = this.settings.fire;
     if (this.rounds.length < minRounds) {
-      return false;
+      return 0;
     }
     const total = this.rounds.reduce((sum, points) => sum + points, 0);
-    return this.roundPoints() > timesAverage * (total / this.rounds.length);
+    const average = total / this.rounds.length;
+    const points = this.roundPoints();
+    return levels.filter((times) => points > times * average).length;
   }
 
-  level(id) {
-    return this.items[id] ?? 0;
+  owns(id) {
+    return this.items[id] > 0;
   }
 
-  // What the shop shows for each item.
-  shopItems() {
-    return Object.entries(this.settings.shop).map(([id, item]) => {
-      const level = this.level(id);
-      const price = Math.round(item.price * (item.priceGrowth ?? 1) ** level);
-      const soldOut = level >= (item.maxLevel ?? Infinity);
-      return {
-        id,
-        name: item.name,
-        description: item.description,
-        level,
-        price,
-        soldOut,
-        canBuy: !soldOut && this.score >= price,
-      };
-    });
+  // The items of a tier that can still come out of a chest.
+  itemsLeft(tier) {
+    return Object.keys(this.settings.items).filter(
+      (id) => this.settings.items[id].tier === tier && !this.owns(id),
+    );
   }
 
-  // The effect starts with the next word or period.
-  buy(id) {
-    const item = this.shopItems().find((shopItem) => shopItem.id === id);
-    if (!item?.canBuy) {
+  // Chances in percent, or undefined when the chest is sold out.
+  chestOdds(id) {
+    if (this.itemsLeft(id).length === 0) {
+      return undefined;
+    }
+    const odds = {};
+    for (const [tier, chance] of Object.entries(this.settings.chests[id].odds)) {
+      const target = this.itemsLeft(tier).length > 0 ? tier : id;
+      odds[target] = (odds[target] ?? 0) + chance;
+    }
+    return odds;
+  }
+
+  // What the panel shows in the shop and in the list of your items.
+  shop() {
+    return {
+      chests: Object.entries(this.settings.chests).map(([id, { name, price }]) => {
+        const odds = this.chestOdds(id);
+        return { id, name, price, odds, canBuy: Boolean(odds) && this.score >= price };
+      }),
+      items: Object.entries(this.settings.items)
+        .filter(([id]) => this.owns(id))
+        .map(([id, { name, description, tier, reason, sellPrice }]) => ({
+          id, name, description, tier, reason, sellPrice,
+        })),
+    };
+  }
+
+  // The item works from the next word, period or scroll.
+  openChest(id) {
+    if (!this.shop().chests.find((chest) => chest.id === id)?.canBuy) {
       return false;
     }
-    this.score -= item.price;
-    this.items[id] = item.level + 1;
-    this.report("bought");
+    const itemId = this.pickItem(this.chestOdds(id));
+    this.score -= this.settings.chests[id].price;
+    this.items[itemId] = 1;
+    const { name, tier } = this.settings.items[itemId];
+    this.report("bought", { chest: id, item: { id: itemId, name, tier } });
+    return true;
+  }
+
+  pickItem(odds) {
+    const tiers = Object.entries(odds);
+    let roll = this.random() * tiers.reduce((sum, [, chance]) => sum + chance, 0);
+    const [tier] = tiers.find(([, chance]) => (roll -= chance) < 0) ?? tiers.at(-1);
+    const items = this.itemsLeft(tier);
+    return items[Math.floor(this.random() * items.length)];
+  }
+
+  // Raises the score but not the points earned, so it never gives levels.
+  sell(id) {
+    if (!Object.hasOwn(this.settings.items, id) || !this.owns(id)) {
+      return false;
+    }
+    const { sellPrice } = this.settings.items[id];
+    delete this.items[id];
+    this.score += sellPrice;
+    this.report("sold", { points: sellPrice });
     return true;
   }
 
@@ -181,7 +221,7 @@ class ScoreGame {
       chips: this.chips,
       multiplier: this.multiplier,
       score: this.score,
-      onFire: this.onFire(),
+      fireLevel: this.fireLevel(),
       ...details,
     });
   }

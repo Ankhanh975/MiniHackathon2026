@@ -8,18 +8,22 @@ const elements = Object.fromEntries(
     "multiplier",
     "message",
     "pause-bar",
-    "shop-button",
-    "shop",
+    "chest-list",
+    "reveal",
     "items",
     "popups",
     "minimize",
     "close",
   ].map((id) => [id, document.getElementById(id)]),
 );
-const view = { shopOpen: false, minimized: false };
+const PANEL_WIDTH = 300;
+const MINIMIZED_WIDTH = 190;
+const SELL_CONFIRM_MS = 3000;
+let minimized = false;
 let newRoundTimer;
 let pauseAnimation;
-const itemRows = new Map();
+const chestRows = new Map();
+let shownItems;
 
 function show(id, value) {
   const text = value.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -38,10 +42,10 @@ function bump(id) {
   );
 }
 
-function showRound({ chips, multiplier, onFire }) {
+function showRound({ chips, multiplier, fireLevel }) {
   clearTimeout(newRoundTimer);
   newRoundTimer = undefined;
-  setFire(onFire);
+  setFire(fireLevel);
   show("chips", chips);
   show("multiplier", multiplier);
 }
@@ -54,56 +58,139 @@ function restartPauseBar(pauseMs) {
   );
 }
 
-function createItemRow({ id, name, description }) {
-  const row = document.createElement("div");
-  row.className = "item";
-  const title = document.createElement("div");
-  title.className = "item-name";
-  const text = document.createElement("div");
-  text.className = "item-description";
-  text.textContent = description;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.addEventListener("click", () => window.wordScore.buy(id));
-  row.append(title, button, text);
-  elements.items.append(row);
-  return { title, button, name };
+function create(tag, className, text = "") {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  if (tag === "button") {
+    element.type = "button";
+  }
+  return element;
 }
 
-function showShopItems(items) {
-  for (const item of items) {
-    if (!itemRows.has(item.id)) {
-      itemRows.set(item.id, createItemRow(item));
+const formatted = (points) => points.toLocaleString("en-US");
+const tierName = (tier) => tier[0].toUpperCase() + tier.slice(1);
+
+function createChestRow({ id, name }) {
+  const row = create("div", `row ${id}`);
+  const icon = create("div", "chest");
+  const odds = create("div", "description");
+  const button = create("button", "buy");
+  button.addEventListener("click", () => window.wordScore.openChest(id));
+  row.append(icon, create("div", "name", name), button, odds);
+  elements["chest-list"].append(row);
+  return { icon, odds, button };
+}
+
+function showChests(chests) {
+  for (const chest of chests) {
+    if (!chestRows.has(chest.id)) {
+      chestRows.set(chest.id, createChestRow(chest));
     }
-    const { title, button, name } = itemRows.get(item.id);
-    const price = item.price.toLocaleString("en-US");
-    title.textContent = item.level > 1 ? `${name} ×${item.level}` : name;
-    button.textContent = item.soldOut ? "Owned" : price;
-    button.disabled = !item.canBuy;
+    const { odds, button } = chestRows.get(chest.id);
+    odds.textContent = chest.odds
+      ? Object.entries(chest.odds)
+          .map(([tier, chance]) => `${tierName(tier)} ${chance}%`)
+          .join(" · ")
+      : `You own every ${chest.id} item`;
+    button.textContent = chest.odds ? formatted(chest.price) : "Sold out";
+    button.disabled = !chest.canBuy;
     button.setAttribute(
       "aria-label",
-      item.soldOut ? `${name}, owned` : `Buy ${name} for ${price} points`,
+      chest.odds ? `Open ${chest.name} for ${formatted(chest.price)} points` : `${chest.name}, sold out`,
     );
   }
 }
 
-elements["shop-button"].addEventListener("click", () => {
-  const open = !view.shopOpen;
-  view.shopOpen = open;
-  elements.shop.hidden = !open;
-  elements["shop-button"].textContent = open ? "Close shop" : "Shop";
-  elements["shop-button"].setAttribute("aria-expanded", open);
-  window.wordScore.resize(view);
-});
+function revealItem({ chest, item }) {
+  elements.reveal.className = item.tier;
+  elements.reveal.textContent = `${tierName(item.tier)}: ${item.name}!`;
+  elements.reveal.animate(
+    [{ transform: "scale(0.4)", opacity: 0 }, { transform: "scale(1.15)" }, { transform: "none" }],
+    { duration: 450, easing: "ease-out" },
+  );
+  chestRows.get(chest).icon.animate(
+    [0, -14, 12, -8, 6, 0].map((angle) => ({ transform: `rotate(${angle}deg)` })),
+    { duration: 400 },
+  );
+}
+
+// The first click asks, so an item is never sold by accident.
+function createSellButton({ id, name, sellPrice }) {
+  const label = `Sell ${formatted(sellPrice)}`;
+  const button = create("button", "sell", label);
+  button.setAttribute("aria-label", `Sell ${name} for ${formatted(sellPrice)} points`);
+  let asking = false;
+  button.addEventListener("click", () => {
+    if (asking) {
+      window.wordScore.sell(id);
+      return;
+    }
+    asking = true;
+    button.textContent = "Sure?";
+    button.classList.add("asking");
+    setTimeout(() => {
+      asking = false;
+      button.textContent = label;
+      button.classList.remove("asking");
+    }, SELL_CONFIRM_MS);
+  });
+  return button;
+}
+
+function showItems(items) {
+  const ids = items.map(({ id }) => id).join();
+  if (ids === shownItems) {
+    return;
+  }
+  shownItems = ids;
+  const rows = items.map((item) => {
+    const row = create("div", `row ${item.tier}`);
+    row.title = item.reason;
+    const name = create("div", "name", item.name);
+    name.append(create("span", "tier", tierName(item.tier)));
+    row.append(name, createSellButton(item), create("div", "description", item.description));
+    return row;
+  });
+  elements.items.replaceChildren(
+    ...(rows.length ? rows : [create("div", "empty", "No items yet. Open a chest in the shop.")]),
+  );
+}
+
+// Makes the window exactly as big as the panel.
+function fitWindow() {
+  const main = document.querySelector("main");
+  window.wordScore.resize({
+    width: minimized ? MINIMIZED_WIDTH : PANEL_WIDTH,
+    // The margins and the shadow under the panel.
+    height: main.offsetHeight + 12,
+  });
+}
+new ResizeObserver(fitWindow).observe(document.querySelector("main"));
+
+// Shop and Items open and close on their own and stay that way after a restart.
+for (const button of document.querySelectorAll(".section-button")) {
+  const id = button.getAttribute("aria-controls");
+  const setOpen = (open) => {
+    document.getElementById(id).hidden = !open;
+    button.setAttribute("aria-expanded", open);
+  };
+  setOpen(localStorage.getItem(`${id}-open`) === "true");
+  button.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") !== "true";
+    setOpen(open);
+    localStorage.setItem(`${id}-open`, open);
+  });
+}
 
 elements.minimize.addEventListener("click", () => {
-  view.minimized = !view.minimized;
-  document.body.classList.toggle("minimized", view.minimized);
-  const label = view.minimized ? "Open panel" : "Minimize";
-  elements.minimize.textContent = view.minimized ? "+" : "\u2212";
+  minimized = !minimized;
+  document.body.classList.toggle("minimized", minimized);
+  const label = minimized ? "Open panel" : "Minimize";
+  elements.minimize.textContent = minimized ? "+" : "\u2212";
   elements.minimize.title = label;
   elements.minimize.setAttribute("aria-label", label);
-  window.wordScore.resize(view);
+  fitWindow();
 });
 
 elements.close.addEventListener("click", () => window.wordScore.close());
@@ -140,10 +227,14 @@ window.wordScore.onGameEvent((event) => {
     return;
   }
 
-  showShopItems(event.shop);
+  showChests(event.shop.chests);
+  showItems(event.shop.items);
+  if (event.type === "bought") {
+    revealItem(event);
+  }
 
-  // Buying leaves the round on screen alone.
-  if (event.type === "points" || event.type === "bought") {
+  // Buying and selling leave the round on screen alone.
+  if (["points", "bought", "sold"].includes(event.type)) {
     show("score", event.score);
     bump("score");
     return;

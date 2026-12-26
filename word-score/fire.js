@@ -1,77 +1,112 @@
-// Draws flames that rise from the chips and multiplier boxes.
+// Pixel flames that rise out of the chips and multiplier boxes.
+const PIXEL = 2; // Screen pixels per flame pixel.
+const FLAME_HEIGHTS = [0, 20, 30, 41, 52, 64]; // Screen pixels, by fire level.
+const FRAME_MS = 50;
+// Colors from the bottom of the tallest flame to its tip. Low flames only reach
+// the first ones.
 const FLAME_COLORS = {
-  chips: ["#1c4fd8", "#35a7ff", "#c9f2ff"],
-  multiplier: ["#c4201d", "#ff7a1f", "#ffe27a"],
+  chips: [[45, 130, 235], [20, 160, 255], [0, 205, 255], [30, 240, 255], [190, 255, 255]],
+  multiplier: [[230, 70, 75], [248, 104, 52], [255, 160, 60], [255, 232, 110], [255, 255, 255]],
 };
-const FLAMES_PER_FRAME = 2;
 
 const fireCanvas = document.getElementById("fire");
 const fireContext = fireCanvas.getContext("2d");
-let flames = [];
-let burning = false;
-let fireFrame;
+let flameHeight = 0;
+let targetHeight = 0;
+let fireTimer;
 
-function addFlames() {
-  const area = fireCanvas.getBoundingClientRect();
-  for (const [id, colors] of Object.entries(FLAME_COLORS)) {
-    const box = document.getElementById(id).getBoundingClientRect();
-    for (let i = 0; i < FLAMES_PER_FRAME; i += 1) {
-      flames.push({
-        x: box.left - area.left + 6 + Math.random() * (box.width - 12),
-        y: box.top - area.top + 8,
-        size: 7 + Math.random() * 6,
-        speed: 0.8 + Math.random() * 1.1,
-        sway: Math.random() * Math.PI * 2,
-        life: 1,
-        colors,
-      });
+// A fixed pseudo-random number from 0 to 1 for each point of a grid.
+function gridNoise(x, y) {
+  const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+function smoothNoise(x, y) {
+  const left = Math.floor(x);
+  const top = Math.floor(y);
+  const ease = (t) => t * t * (3 - 2 * t);
+  const right = ease(x - left);
+  const down = ease(y - top);
+  const mix = (a, b, t) => a + (b - a) * t;
+  return mix(
+    mix(gridNoise(left, top), gridNoise(left + 1, top), right),
+    mix(gridNoise(left, top + 1), gridNoise(left + 1, top + 1), right),
+    down,
+  );
+}
+
+function flameColor(colors, height) {
+  const place = Math.min(height / FLAME_HEIGHTS.at(-1), 1) * (colors.length - 1);
+  const index = Math.min(Math.floor(place), colors.length - 2);
+  return colors[index].map((from, i) => from + (colors[index + 1][i] - from) * (place - index));
+}
+
+function drawFlames(image, box, area, colors, seed, time) {
+  const left = Math.round((box.left - area.left) / PIXEL);
+  const width = Math.round(box.width / PIXEL);
+  // Start behind the box, so its round corners don't leave a gap.
+  const behind = 6;
+  const bottom = Math.round((box.top - area.top) / PIXEL) + behind;
+  for (let up = 0; up < bottom; up += 1) {
+    const height = (up - behind) * PIXEL;
+    const rise = height / flameHeight;
+    const color = flameColor(colors, Math.max(0, height));
+    for (let x = 0; x < width; x += 1) {
+      // Two layers of noise move up, and a third bends them into tongues.
+      const bend = (smoothNoise(x / 10 + seed, up / 9 - time * 2) - 0.5) * 12 * Math.max(0, rise);
+      const across = x + bend;
+      const noise =
+        smoothNoise(across / 8 + seed, up / 14 - time * 2.4) * 0.65 +
+        smoothNoise(across / 3.5 + seed, up / 6 - time * 4) * 0.35;
+      const side = Math.abs((across / (width - 1)) * 2 - 1);
+      // Low fires stay in the middle of the box, and high ones reach its sides.
+      const narrow = 1.1 - 0.7 * (flameHeight / FLAME_HEIGHTS.at(-1));
+      const inside = height < 0 ? side < 0.88 : noise * 1.9 - 0.3 - side ** 3 * narrow > rise;
+      if (!inside) {
+        continue;
+      }
+      const column = left + x;
+      if (column < 0 || column >= image.width) {
+        continue;
+      }
+      image.data.set([...color, 255], ((bottom - 1 - up) * image.width + column) * 4);
     }
   }
 }
 
-function drawFlame({ x, y, size, life, colors }) {
-  const width = size * life;
-  const height = width * 2;
-  const color = colors[life > 0.75 ? 2 : life > 0.4 ? 1 : 0];
-  fireContext.globalAlpha = Math.min(1, life * 1.4);
-  fireContext.fillStyle = color;
-  // A teardrop with its point up.
-  fireContext.beginPath();
-  fireContext.moveTo(x, y - height);
-  fireContext.quadraticCurveTo(x + width, y - height * 0.2, x, y + width * 0.5);
-  fireContext.quadraticCurveTo(x - width, y - height * 0.2, x, y - height);
-  fireContext.fill();
-}
-
-function animateFire() {
-  // The canvas has no size while the panel is minimized.
-  if (fireCanvas.width !== fireCanvas.offsetWidth) {
-    fireCanvas.width = fireCanvas.offsetWidth;
-    fireCanvas.height = fireCanvas.offsetHeight;
+function drawFire() {
+  flameHeight += (targetHeight - flameHeight) * 0.25;
+  if (targetHeight === 0 && flameHeight < 2) {
+    flameHeight = 0;
+    clearInterval(fireTimer);
+    fireTimer = undefined;
   }
-  if (burning && fireCanvas.width) {
-    addFlames();
-  }
-  fireContext.clearRect(0, 0, fireCanvas.width, fireCanvas.height);
-  for (const flame of flames) {
-    flame.life -= 0.028;
-    flame.y -= flame.speed;
-    flame.sway += 0.18;
-    flame.x += Math.sin(flame.sway) * 0.5;
-  }
-  flames = flames.filter(({ life }) => life > 0);
-  flames.forEach(drawFlame);
-  // Stops by itself once the last flames have burned out.
-  fireFrame = burning || flames.length ? requestAnimationFrame(animateFire) : undefined;
-}
-
-function setFire(on) {
-  if (on === burning) {
+  // There is no size while the panel is minimized.
+  const width = Math.ceil(fireCanvas.offsetWidth / PIXEL);
+  const height = Math.ceil(fireCanvas.offsetHeight / PIXEL);
+  if (!width) {
     return;
   }
-  burning = on;
-  document.body.classList.toggle("on-fire", on);
-  if (on && !fireFrame) {
-    fireFrame = requestAnimationFrame(animateFire);
+  if (fireCanvas.width !== width || fireCanvas.height !== height) {
+    fireCanvas.width = width;
+    fireCanvas.height = height;
+  }
+  const image = fireContext.createImageData(width, height);
+  if (flameHeight) {
+    const area = fireCanvas.getBoundingClientRect();
+    Object.entries(FLAME_COLORS).forEach(([id, colors], index) => {
+      const box = document.getElementById(id).getBoundingClientRect();
+      drawFlames(image, box, area, colors, index * 50, performance.now() / 1000);
+    });
+  }
+  fireContext.putImageData(image, 0, 0);
+}
+
+function setFire(level) {
+  targetHeight = FLAME_HEIGHTS[Math.min(level, FLAME_HEIGHTS.length - 1)];
+  document.body.classList.toggle("on-fire", level > 0);
+  setFireSound(level);
+  if (level > 0 && !fireTimer) {
+    fireTimer = setInterval(drawFire, FRAME_MS);
   }
 }

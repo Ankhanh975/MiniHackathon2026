@@ -7,69 +7,88 @@ module.exports = {
   // Only items from the shop raise it.
   startingMultiplier: 1,
 
-  // Items are bought with the score. If you change what an item does, change
-  // its description too. An item without maxLevel can be bought again and again,
-  // and its price is multiplied by priceGrowth each time.
-  shop: {
-    hands: {
-      name: "Hands",
-      description: "+1 chip per word",
-      price: 1000,
-      priceGrowth: 1.5,
-      chipsPerWord: 1,
+  // Chests are bought with the score and give one item that you don't own yet.
+  // odds are the chances in percent of each tier. If you own every item of
+  // another tier, its odds go to the chest's own tier. A chest is sold out once
+  // you own every item of its own tier.
+  // Keep each price above the sellPrice of everything that can be inside, so
+  // that nobody can earn points by opening chests and selling the items.
+  chests: {
+    common: { name: "Common chest", price: 4000, odds: { common: 90, rare: 10 } },
+    rare: {
+      name: "Rare chest",
+      price: 25000,
+      odds: { common: 25, rare: 65, legendary: 10 },
     },
-    streak: {
-      name: "Streak",
-      description: "More multiplier each word",
-      price: 20000,
-      maxLevel: 1,
-      // The first word adds 0.1, the second 0.2 and so on, up to 1 per word.
-      step: 0.1,
-      maxStep: 1,
+    legendary: {
+      name: "Legendary chest",
+      price: 90000,
+      odds: { rare: 35, legendary: 65 },
     },
-    plasma: {
-      name: "Plasma",
-      description: "Press . to balance both",
-      price: 100000,
-      maxLevel: 1,
+  },
+
+  // The tier follows how easy an item is to use and how much it can score. If
+  // you change what an item does, change its description too.
+  items: {
+    doomScroller: {
+      name: "Doom scroller",
+      description: "+10 multiplier: scroll after 10 words",
+      tier: "common",
+      reason: "Strong, but you have to stop and scroll in every round",
+      sellPrice: 1000,
+      // Works once per round.
+      minWords: 10,
+      multiplier: 10,
     },
     even: {
       name: "Even#",
       description: "+1 multiplier every 2 words",
-      price: 3000,
-      maxLevel: 1,
+      tier: "common",
+      reason: "Works by itself, but grows slowly",
+      sellPrice: 1200,
       everyWords: 2,
       multiplier: 1,
     },
-    stuntman: {
-      name: "Stuntman",
-      description: "+250 chips when scored",
-      price: 40000,
-      maxLevel: 1,
-      chips: 250,
-    },
     doppelganger: {
       name: "Doppelganger",
-      description: "+1 multiplier for repeats",
-      price: 5000,
-      maxLevel: 1,
+      description: "+1 multiplier for repeated words",
+      tier: "common",
+      reason: "Easy, but normal writing repeats few words",
+      sellPrice: 1500,
       multiplier: 1,
     },
-    // Works once per round.
-    doomScroller: {
-      name: "Doom scroller",
-      description: "+10 multiplier: scroll after 10 words",
-      price: 2000,
-      maxLevel: 1,
-      minWords: 10,
-      multiplier: 10,
+    streak: {
+      name: "Streak",
+      description: "More multiplier for each word in a row",
+      tier: "rare",
+      reason: "Works by itself and keeps growing in long rounds",
+      sellPrice: 3000,
+      // The first word adds 0.1, the second 0.2 and so on, up to 1 per word.
+      step: 0.1,
+      maxStep: 1,
+    },
+    stuntman: {
+      name: "Stuntman",
+      description: "+250 chips when the round is scored",
+      tier: "rare",
+      reason: "Works by itself, and is huge with a high multiplier",
+      sellPrice: 3500,
+      chips: 250,
+    },
+    plasma: {
+      name: "Plasma",
+      description: "Press . to balance chips and multiplier",
+      tier: "legendary",
+      reason: "One key press can multiply a round many times over",
+      sellPrice: 20000,
     },
   },
 
-  // Flames while chips x multiplier is more than timesAverage times the average
-  // of the latest averageRounds rounds. There is no fire before minRounds rounds.
+  // Flames while chips x multiplier is more than levels[0] times the average of
+  // the latest averageRounds rounds. They grow at each of the next numbers.
+  // There is no fire before minRounds rounds.
   fire: {
-    timesAverage: 5,
+    levels: [5, 8, 12, 20, 35],
     averageRounds: 10,
     minRounds: 3,
   },
