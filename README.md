@@ -1,58 +1,33 @@
-# Click XP Overlay
+# Word Score
 
-A Windows desktop overlay that adds a little game-like feedback to everyday computer use. Double-, triple-, and higher left-click combos, typing, scrolling, and switching windows trigger colorful animated XP rewards.
+A Windows desktop overlay that turns writing into points, in any app. Each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score.
 
-The overlay follows the active application window, stays on top, and lets mouse input pass through to the app underneath.
-
-## Features
-
-- Single left-clicks show a pop-up without XP; left-click combos trigger animated XP rewards.
-- Double-click: **10 XP**; triple-click: **25 XP**; each additional click adds **15 XP**.
-- Typing: **1 XP per key press**, batched into pop-ups every 150 ms near the text caret (falling back to the mouse position when the app doesn't expose one); scrolling: **2 XP** at most once every 350 ms; switching windows: **5 XP**.
-- Fireworks celebrate each **100 XP** level milestone earned during an app run.
-- Transparent, click-through overlay that follows the active window.
-- Python input recorder using `win32api` to detect global mouse, keyboard, and scroll activity.
-- Keyboard input is reported only as generic key-press activity; key identities and typed text are not sent or saved.
+The app is in the `word-score` folder. Its [README](word-score/README.md) explains the rules, how to change them and what is saved.
 
 ## Requirements
 
-- Windows 10 or later.
-- Node.js and npm.
-- Python 3.10 or later.
+- Windows 10 or later
+- Node.js and npm
+- Python 3.10 or later, with no extra packages
 
-## Setup
-
-Install the Python input dependency and the Node.js packages:
+## Set up and run
 
 ```powershell
-python -m pip install -r requirements.txt
 npm install
+npm start
 ```
 
-If `python` does not point to the Python installation you want to use, set `PYTHON` to its executable path before launching:
+If `python` does not start the Python you want to use, set its path first:
 
 ```powershell
 $env:PYTHON = "C:\Path\To\python.exe"
 ```
 
-## Run
-
-```powershell
-npm start
-```
-
-The Python recorder starts with the app and stops when the app exits.
+To quit, right-click the blue and red icon in the system tray.
 
 ## Tests
 
-Run the JavaScript tests:
-
 ```powershell
 npm test
-```
-
-Run the Python input-recorder tests:
-
-```powershell
-python -m unittest discover -s test -p "test_*.py"
+python -m unittest discover -s word-score
 ```

@@ -1,20 +1,14 @@
 {
-  "name": "stickman-productivity-overlay",
+  "name": "word-score",
   "version": "0.1.0",
   "private": true,
-  "description": "A transparent screen overlay for a future stick man productivity app.",
-  "main": "src/main.js",
+  "description": "A Windows overlay that turns writing into points, in any app.",
+  "main": "word-score/main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "electron word-score",
     "test": "node --test"
-  },
-  "dependencies": {
-    "get-windows": "^10.0.0"
   },
   "devDependencies": {
     "electron": "^45.8.2"
-  },
-  "overrides": {
-    "tar": "^8.2.1"
   }
 }
