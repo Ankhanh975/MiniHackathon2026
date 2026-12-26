@@ -19,6 +19,8 @@ const activityRewards = {
   },
 };
 
+const XP_PER_LEVEL = 100;
+
 function getActivityReward(activityType) {
   if (!Object.prototype.hasOwnProperty.call(activityRewards, activityType)) {
     return undefined;
@@ -49,4 +51,34 @@ function getTypingReward(keyPresses, position) {
   };
 }
 
-module.exports = { getActivityReward, getTypingReward };
+function getReachedXpMilestones(previousXp, nextXp) {
+  if (
+    !Number.isFinite(previousXp) ||
+    !Number.isFinite(nextXp) ||
+    previousXp < 0 ||
+    nextXp < previousXp
+  ) {
+    return [];
+  }
+
+  const milestones = [];
+  for (
+    let milestone = Math.floor(previousXp / XP_PER_LEVEL) * XP_PER_LEVEL + XP_PER_LEVEL;
+    milestone <= nextXp;
+    milestone += XP_PER_LEVEL
+  ) {
+    milestones.push({
+      level: milestone / XP_PER_LEVEL,
+      xp: milestone,
+    });
+  }
+  return milestones;
+}
+
+module.exports = {
+  activityRewards,
+  XP_PER_LEVEL,
+  getActivityReward,
+  getTypingReward,
+  getReachedXpMilestones,
+};

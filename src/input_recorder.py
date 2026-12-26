@@ -12,12 +12,29 @@ POLL_INTERVAL = 0.008
 HC_ACTION = 0
 WH_MOUSE_LL = 14
 WM_MOUSEHWHEEL = 0x020E
+WM_MOUSEWHEEL = win32con.WM_MOUSEWHEEL
 HOOKPROC = ctypes.WINFUNCTYPE(
     ctypes.c_ssize_t,
     ctypes.c_int,
     wintypes.WPARAM,
     wintypes.LPARAM,
 )
+
+
+class POINT(ctypes.Structure):
+    _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG)]
+
+
+class MSLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("pt", POINT),
+        ("mouseData", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 user32.SetWindowsHookExW.argtypes = [
@@ -78,8 +95,17 @@ def record_inputs():
 
     def handle_mouse_message(code, message, data):
         if code >= HC_ACTION and is_scroll_message(message):
+            mouse_data = ctypes.cast(
+                data,
+                ctypes.POINTER(MSLLHOOKSTRUCT),
+            ).contents.mouseData
+            wheel_delta = ctypes.c_short((mouse_data >> 16) & 0xFFFF).value
+            if message == WM_MOUSEHWHEEL:
+                direction = "right" if wheel_delta > 0 else "left"
+            else:
+                direction = "up" if wheel_delta > 0 else "down"
             x, y = win32api.GetCursorPos()
-            emit({"type": "scroll", "x": x, "y": y})
+            emit({"type": "scroll", "x": x, "y": y, "direction": direction})
         return user32.CallNextHookEx(mouse_hook, code, message, data)
 
     mouse_hook_proc = HOOKPROC(handle_mouse_message)

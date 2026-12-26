@@ -2,9 +2,13 @@ const { app, BrowserWindow, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { getClickCelebration } = require("./click-celebration");
-const { getActivityReward, getTypingReward } = require("./progression");
+const {
+  getActivityReward,
+  getReachedXpMilestones,
+  getTypingReward,
+} = require("./progression");
 
-const TYPING_REWARD_BATCH_MS = 500;
+const TYPING_REWARD_BATCH_MS = 150;
 
 let overlayWindow;
 let activeWindowBounds;
@@ -16,6 +20,7 @@ let pendingTypingKeyPresses = 0;
 let pendingTypingPosition;
 let typingRewardTimer;
 let shuttingDown = false;
+let totalXp = 0;
 
 function createOverlayWindow() {
   overlayWindow = new BrowserWindow({
@@ -141,6 +146,7 @@ function handleMouseClick(event) {
     x: point.x - activeWindowBounds.x,
     y: point.y - activeWindowBounds.y,
   });
+  recordXpReward(celebration.xp);
 }
 
 function handleActivityReward(activityType, event) {
@@ -170,7 +176,25 @@ function handleActivityReward(activityType, event) {
     xp: reward.xp,
     x: position.x,
     y: position.y,
+    ...(activityType === "scroll" ? { direction: event.direction } : {}),
   });
+  recordXpReward(reward.xp);
+}
+
+function recordXpReward(xp) {
+  const previousXp = totalXp;
+  totalXp += xp;
+
+  for (const milestone of getReachedXpMilestones(previousXp, totalXp)) {
+    overlayWindow.webContents.send("activity-reward", {
+      type: "milestone",
+      label: "LEVEL UP!",
+      level: milestone.level,
+      xp: milestone.xp,
+      x: activeWindowBounds.width / 2,
+      y: activeWindowBounds.height / 2,
+    });
+  }
 }
 
 function getActivityPosition(event) {
@@ -233,6 +257,7 @@ function flushTypingReward() {
   }
 
   overlayWindow.webContents.send("activity-reward", reward);
+  recordXpReward(reward.xp);
 }
 
 function handleInputRecorderEvent(event) {
