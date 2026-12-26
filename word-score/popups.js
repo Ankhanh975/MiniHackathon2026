@@ -2,12 +2,12 @@
 const fs = require("node:fs");
 
 // types are the kinds of pop-up that src/main.js shows.
-// Window switch pop-ups have no switch, so they always show.
 const SWITCHES = [
   { id: "levelUp", label: "Level up", types: ["milestone"] },
   { id: "scroll", label: "Scroll", types: ["scroll"] },
   { id: "click", label: "Click", types: ["click", "double", "triple", "combo"] },
   { id: "hotkey", label: "Hotkey", types: ["hotkey"] },
+  { id: "windowSwitch", label: "Window switch", types: ["window_switch"] },
 ];
 
 class PopupSettings {
@@ -37,6 +37,16 @@ class PopupSettings {
     } else {
       this.off.add(id);
     }
+    this.save();
+  }
+
+  // Shows every pop-up again.
+  reset() {
+    this.off.clear();
+    this.save();
+  }
+
+  save() {
     try {
       fs.writeFileSync(this.file, JSON.stringify({ popupsOff: [...this.off] }));
     } catch (error) {

@@ -9,7 +9,11 @@ const {
   getScrollReward,
 } = require("./progression");
 const { getPythonPath } = require("./python-path");
+const { useSaveFolder } = require("./save-folder");
 const { startWordPanel, playInputSound } = require("../word-score/panel");
+
+// Before anything reads or saves data.
+useSaveFolder(app);
 
 let overlayWindow;
 let overlayBounds;

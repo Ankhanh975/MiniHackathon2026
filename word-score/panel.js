@@ -61,7 +61,7 @@ function createPanel() {
     y: workArea.y + Math.round((workArea.height - WINDOW.height) / 2),
     width: WINDOW.width,
     height: WINDOW.height,
-    title: "Word Score",
+    title: "Typing Unbounded",
     frame: false,
     transparent: true,
     hasShadow: false,
@@ -104,7 +104,7 @@ function createTray(game) {
     pixels.set(i % size < size / 2 ? [235, 130, 45, 255] : [75, 70, 230, 255], i * 4);
   }
   tray = new Tray(nativeImage.createFromBitmap(pixels, { width: size, height: size }));
-  tray.setToolTip("Word Score");
+  tray.setToolTip("Typing Unbounded");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Reset score and items", click: () => game.reset() },
@@ -119,7 +119,7 @@ function stopWithError(message) {
   }
   quitting = true;
   console.error(message);
-  dialog.showErrorBox("Word Score stopped", message);
+  dialog.showErrorBox("Typing Unbounded stopped", message);
   app.quit();
 }
 
@@ -206,6 +206,11 @@ async function startWordPanel({ onScoreRaised }) {
   });
   ipcMain.on("open-chest", () => game.openChest());
   ipcMain.on("sell", (_event, id) => game.sell(id));
+  ipcMain.handle("reset-everything", () => {
+    popups.reset();
+    game.reset();
+    return popups.list();
+  });
   ipcMain.on("close", () => app.quit());
   ipcMain.on("set-popup", (_event, id, on) => popups.set(id, on === true));
   game.report("start");

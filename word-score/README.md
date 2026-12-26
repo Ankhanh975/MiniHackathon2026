@@ -1,4 +1,4 @@
-# Word Score
+# Word score panel
 
 A small panel that turns writing into points, in any app.
 
@@ -62,7 +62,7 @@ You start without items. Open **Shop** to spend your score on the treasure chest
 - The word before a `.` is added first, so Plasma balances the whole sentence.
 - An item that says "in a round" starts counting again after the pause.
 
-Shop and Items open and close separately and stay that way after a restart. The **Settings** tab in the shop can hide the level up, scroll, click and hotkey pop-ups. Their points still count.
+Shop and Items open and close separately and stay that way after a restart. The **Settings** tab in the shop can hide the level up, scroll, click, hotkey and window switch pop-ups. Their points still count. **Reset everything** clears the score, level, items and round history, and sets the pop-up and sound settings back. It asks first and can't be undone.
 
 ## Run
 
@@ -81,7 +81,7 @@ The pause length, the price and odds of the chest, the fire and the points for o
 - Holding a key down counts as one character. Pasted text does not count.
 - Windows hides typing in apps that run as administrator, so those don't count.
 
-The dictionary is CMUdict. The current word is held in memory only long enough to check it, and the words of the current round only until the round ends, to notice repeats, rhymes and the like. The panel gets only facts about a word, such as its length and number of vowels, never the word. The score, the total points earned, your items, the points of your last 10 rounds and the pop-up switches are saved in `%APPDATA%\word-score`. Typed text is never saved or sent.
+The dictionary is CMUdict. The current word is held in memory only long enough to check it, and the words of the current round only until the round ends, to notice repeats, rhymes and the like. The panel gets only facts about a word, such as its length and number of vowels, never the word. The score, the total points earned, your items, the points of your last 10 rounds and the pop-up switches are saved in `%APPDATA%\word-score`, the name of the app before it became Typing Unbounded. Typed text is never saved or sent.
 
 ## Tests
 

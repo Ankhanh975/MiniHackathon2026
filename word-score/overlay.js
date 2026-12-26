@@ -14,13 +14,14 @@ const elements = Object.fromEntries(
     "items",
     "item-details",
     "popups",
+    "reset",
     "minimize",
     "close",
   ].map((id) => [id, document.getElementById(id)]),
 );
 const PANEL_WIDTH = 300;
 const MINIMIZED_WIDTH = 190;
-const SELL_CONFIRM_MS = 3000;
+const CONFIRM_MS = 3000;
 let minimized = false;
 let newRoundTimer;
 let pauseAnimation;
@@ -122,26 +123,34 @@ function announcement(worked) {
   return loud.length ? `${loud[0].name}!` : undefined;
 }
 
-// The first click asks, so an item is never sold by accident.
-function createSellButton({ id, name, sellPrice }) {
-  const label = `Sell ${formatted(sellPrice)}`;
-  const button = create("button", "sell", label);
-  button.setAttribute("aria-label", `Sell ${name} for ${formatted(sellPrice)} points`);
-  let asking = false;
+// The first click asks, so nothing is sold or reset by accident.
+function createConfirmButton(className, label, question, onConfirm) {
+  const button = create("button", className, label);
+  let timer;
+  const stopAsking = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    button.textContent = label;
+    button.classList.remove("asking");
+  };
   button.addEventListener("click", () => {
-    if (asking) {
-      window.wordScore.sell(id);
+    if (timer) {
+      stopAsking();
+      onConfirm();
       return;
     }
-    asking = true;
-    button.textContent = "Sure?";
+    button.textContent = question;
     button.classList.add("asking");
-    setTimeout(() => {
-      asking = false;
-      button.textContent = label;
-      button.classList.remove("asking");
-    }, SELL_CONFIRM_MS);
+    timer = setTimeout(stopAsking, CONFIRM_MS);
   });
+  return button;
+}
+
+function createSellButton({ id, name, sellPrice }) {
+  const button = createConfirmButton("sell", `Sell ${formatted(sellPrice)}`, "Sure?", () =>
+    window.wordScore.sell(id),
+  );
+  button.setAttribute("aria-label", `Sell ${name} for ${formatted(sellPrice)} points`);
   return button;
 }
 
@@ -229,7 +238,8 @@ elements.minimize.addEventListener("click", () => {
 
 elements.close.addEventListener("click", () => window.wordScore.close());
 
-window.wordScore.getPopups().then((popups) => {
+function showPopupSwitches(popups) {
+  elements.popups.replaceChildren();
   for (const { id, label, on } of popups) {
     const row = document.createElement("label");
     row.className = "switch";
@@ -241,7 +251,23 @@ window.wordScore.getPopups().then((popups) => {
     row.append(label, input);
     elements.popups.append(row);
   }
-});
+}
+window.wordScore.getPopups().then(showPopupSwitches);
+
+function resetSound() {
+  const toggle = document.getElementById("sound-enabled");
+  const volume = document.getElementById("volume");
+  toggle.checked = toggle.defaultChecked;
+  volume.value = volume.defaultValue;
+  toggle.dispatchEvent(new Event("change")); // Applies and saves both.
+}
+
+elements.reset.append(
+  createConfirmButton("", "Reset everything", "Sure? Click to reset", async () => {
+    resetSound();
+    showPopupSwitches(await window.wordScore.resetEverything());
+  }),
+);
 
 const tabs = [...document.querySelectorAll("[role=tab]")];
 for (const tab of tabs) {

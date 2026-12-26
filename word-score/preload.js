@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld("wordScore", {
   resize: (size) => ipcRenderer.send("resize", size),
   close: () => ipcRenderer.send("close"),
   getPopups: () => ipcRenderer.invoke("get-popups"),
+  resetEverything: () => ipcRenderer.invoke("reset-everything"),
   setPopup: (id, on) => ipcRenderer.send("set-popup", id, on),
 });
