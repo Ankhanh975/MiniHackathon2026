@@ -24,4 +24,15 @@ test("a switch hides its own pop-ups and is remembered", (t) => {
   }
   restarted.set("click", true);
   assert.equal(new PopupSettings(file).shows("double"), true);
+
+  restarted.set("windowSwitch", false);
+  assert.equal(new PopupSettings(file).shows("window_switch"), false);
+  assert.equal(new PopupSettings(file).shows("hotkey"), true);
+  restarted.set("levelUp", false);
+  assert.equal(new PopupSettings(file).autoChest, false);
+  restarted.setAutoChest(true);
+  assert.equal(new PopupSettings(file).autoChest, true);
+  restarted.reset();
+  assert.equal(new PopupSettings(file).autoChest, false);
+  assert.equal(new PopupSettings(file).list().every(({ on }) => on), true);
 });

@@ -89,7 +89,7 @@ const openChestScene = (() => {
     scene.className = `open revealed ${item.tier}`;
     prize.replaceChildren(createSprite(item.id));
     name.textContent = item.name;
-    tier.textContent = item.tier;
+    tier.textContent = item.count > 1 ? `${item.tier} · copy ${item.count}` : `New ${item.tier}`;
     description.textContent = item.description;
     hint.textContent = "Click to close";
     const size = { common: 1.3, rare: 1.7, legendary: 2.3 }[item.tier];

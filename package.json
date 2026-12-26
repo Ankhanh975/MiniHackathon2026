@@ -1,8 +1,8 @@
 {
-  "name": "word-score",
+  "name": "typing-unbounded",
   "version": "0.1.0",
   "private": true,
-  "description": "A Windows overlay with a word score panel and pop-ups.",
+  "description": "Typing Unbounded: a Windows overlay with a word score panel and pop-ups.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

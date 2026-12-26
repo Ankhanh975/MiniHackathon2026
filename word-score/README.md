@@ -1,4 +1,4 @@
-# Word Score
+# Word score panel
 
 A small panel that turns writing into points, in any app.
 
@@ -11,12 +11,12 @@ Click combos, hotkeys, scrolling and switching windows also add [points](../src/
 
 ## Shop and items
 
-You start without items. Open **Shop** to spend your score on the treasure chest. It gives one item that you don't own yet. Click while it opens to skip to the item.
+You start without items. Open **Shop** to spend your score on the treasure chest. It gives one item, which can be another copy of one you own. Click while it opens to skip to the item. With **Auto-open chests** on in Settings, a chest is bought at its normal price after every 30 seconds of typing. Pauses longer than 3 seconds don't count, and without enough score it waits for the next 30 seconds.
 
-- The first chest costs 2,000. Each item you own makes the next one 15% more expensive.
-- The odds are 70% Common, 25% Rare and 5% Legendary. Once you own a whole tier, its chance is shared out among the others. The shop shows the current price and odds.
+- The first chest costs 2,000. Each item you own, copies included, makes the next one 7% more expensive.
+- The odds are 70% Common, 25% Rare and 5% Legendary. The shop shows the current price and odds.
 
-**Items** shows what you own. Click an item to read what it does or to sell it. Selling adds its price to your score, but not to your level progress. Opening chests just to sell the items loses score on average.
+**Items** shows what you own, with the number of copies. Click an item to read what it does or to sell one copy. Selling adds its price to your score, but not to your level progress. Opening chests just to sell the items loses score on average.
 
 | Item | Effect | Tier | Sells for |
 | --- | --- | --- | --- |
@@ -50,19 +50,20 @@ You start without items. Open **Shop** to spend your score on the treasure chest
 | Taco Cat | Doubles the multiplier for a palindrome, like noon or level, once per round | Rare | 1,800 |
 | Fibonacci Rabbit | Words 5, 8, 13, 21, 34... of a round add 10 times their number in chips | Rare | 2,200 |
 | Dragon's Hoard | Start rounds with +1 multiplier per 25,000 score you keep, up to 20 | Rare | 2,200 |
-| Plasma | Press . to set chips and multiplier both to their average | Legendary | 8,000 |
+| Plasma | Press . to set chips and multiplier both to their average. Once per round, each extra copy makes them 10% bigger | Legendary | 8,000 |
 | Haiku Master | Triples the multiplier for a sentence of exactly 17 syllables that ends with . | Legendary | 6,000 |
 | Golden Retriever | Points from clicks, scrolls and hotkeys are also added to chips, up to 500 per round | Legendary | 6,500 |
 | Autocorrupt | Wrong words add 2 multiplier instead of taking it away | Legendary | 6,500 |
-| The Collector | Every item you own makes the final multiplier 10% bigger | Legendary | 7,500 |
+| The Collector | Every item you own, copies included, makes the final multiplier 10% bigger | Legendary | 7,500 |
 | Chain Reaction | Multiplier times 1.5 when 4 other items work on the same word, 5 times per round | Legendary | 7,500 |
 
 - Only words from the dictionary make items work. Autocorrupt is the exception, and items for the start of a round work with any first word.
+- Each extra copy of an item adds its effect again, limits included. For items that multiply, the bonus adds up: times 3 becomes times 5 with two copies and times 7 with three. Two Glass Cannons halve the multiplier twice after a wrong word.
 - When several items work at once, chips and multiplier are added first and multiplied after that.
 - The word before a `.` is added first, so Plasma balances the whole sentence.
 - An item that says "in a round" starts counting again after the pause.
 
-Shop and Items open and close separately and stay that way after a restart. The **Settings** tab in the shop can hide the level up, scroll, click and hotkey pop-ups. Their points still count.
+Shop and Items open and close separately and stay that way after a restart. The **Settings** tab in the shop can hide the level up, scroll, click, hotkey and window switch pop-ups. Their points still count. **Reset everything** clears the score, level, items and round history, sets the pop-up and sound settings back, and turns off Auto-open chests. It asks first and can't be undone.
 
 ## Run
 
@@ -72,7 +73,7 @@ It opens at the left edge of the screen. Drag it to move it. **−** shrinks it 
 
 ## Change the rules
 
-The pause length, the price and odds of the chest, the fire and the points for other actions are in `settings.js`. The items, with their numbers, tiers and selling prices, are in `items.js`, and their pictures are in `sprites.js`.
+The pause length, the price and odds of the chest, the time between automatic chests, the fire and the points for other actions are in `settings.js`. The items, with their numbers, tiers and selling prices, are in `items.js`, and their pictures are in `sprites.js`.
 
 ## What counts
 
@@ -81,7 +82,7 @@ The pause length, the price and odds of the chest, the fire and the points for o
 - Holding a key down counts as one character. Pasted text does not count.
 - Windows hides typing in apps that run as administrator, so those don't count.
 
-The dictionary is CMUdict. The current word is held in memory only long enough to check it, and the words of the current round only until the round ends, to notice repeats, rhymes and the like. The panel gets only facts about a word, such as its length and number of vowels, never the word. The score, the total points earned, your items, the points of your last 10 rounds and the pop-up switches are saved in `%APPDATA%\word-score`. Typed text is never saved or sent.
+The dictionary is CMUdict. The current word is held in memory only long enough to check it, and the words of the current round only until the round ends, to notice repeats, rhymes and the like. The panel gets only facts about a word, such as its length and number of vowels, never the word. The score, the total points earned, your items, the points of your last 10 rounds and the pop-up switches are saved in `%APPDATA%\word-score`, the name of the app before it became Typing Unbounded. Typed text is never saved or sent.
 
 ## Tests
 

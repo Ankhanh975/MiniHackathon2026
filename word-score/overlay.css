@@ -247,6 +247,21 @@ button {
   image-rendering: pixelated;
 }
 
+.item {
+  position: relative;
+}
+
+.count {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: #11152a;
+  font-size: 10px;
+  line-height: 13px;
+}
+
 .item:hover,
 .item[aria-pressed="true"] {
   background: #5a50d6;
@@ -505,6 +520,26 @@ header button:hover {
   left: 21px;
 }
 
+.settings-title:not(:first-child) {
+  margin-top: 10px;
+}
+
+#reset button {
+  width: 100%;
+  height: 36px;
+  background: #4c5580;
+  font-size: 14px;
+}
+
+#reset button:hover {
+  background: #5d679a;
+}
+
+#reset .asking,
+#reset .asking:hover {
+  background: #c4353a;
+}
+
 .settings-note {
   margin: 10px 4px 0;
   color: #b9c0dc;
@@ -565,7 +600,7 @@ main {
 #prize {
   position: relative;
   height: 80px;
-  margin-top: 26px;
+  margin-top: 10px;
 }
 
 #prize .sprite {
@@ -581,7 +616,7 @@ main {
   position: relative;
   width: 96px;
   height: 84px;
-  margin: 8px auto 0;
+  margin: 2px auto 0;
 }
 
 .lid,

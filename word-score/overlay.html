@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
-    <title>Word Score</title>
+    <title>Typing Unbounded</title>
     <link rel="stylesheet" href="overlay.css" />
   </head>
   <body>
     <main>
       <header>
-        <span id="title">Word Score</span>
+        <span id="title">Typing Unbounded</span>
         <output id="mini-score">0</output>
         <button id="minimize" type="button" aria-label="Minimize" title="Minimize">&minus;</button>
         <button id="close" type="button" aria-label="Close" title="Close">&times;</button>
@@ -47,9 +47,16 @@
           <label class="switch">Volume
             <input type="range" id="volume" min="0" max="100" value="35" />
           </label>
+          <label class="switch">Auto-open chests
+            <input type="checkbox" role="switch" id="auto-chest" />
+          </label>
+          <div class="settings-note">Buys a chest after every 30 seconds of typing, if you have enough score.</div>
           <div class="settings-title">Show pop-ups</div>
           <div id="popups"></div>
           <div class="settings-note">Hidden pop-ups still give points.</div>
+          <div class="settings-title">Start over</div>
+          <div id="reset"></div>
+          <div class="settings-note">Clears your score, level, items and settings. This can't be undone.</div>
         </div>
       </section>
       <button class="section-button" type="button" aria-expanded="false" aria-controls="items-section">Items<span id="item-count"></span></button>

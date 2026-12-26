@@ -1,6 +1,12 @@
+// Above this, numbers in JavaScript stop being exact.
+const MAX_SCORE = Number.MAX_SAFE_INTEGER;
+// The most chips and the highest multiplier.
+const MAX_BOX = 1e12;
+
 // Keeps the chips, multiplier, score and items, and scores the round after a pause.
 // What each item does is in items.js.
 class ScoreGame {
+  // items holds how many copies you own of each item, by id.
   // rounds holds the points of the latest rounds, for the fire.
   // earned is every point ever scored. Buying lowers the score but never this.
   constructor({
@@ -53,6 +59,7 @@ class ScoreGame {
     let multiplier = 0;
     let times = 1;
     let balance = false;
+    let balanceTimes = 1;
     let noPenalty = false;
     const worked = [];
     for (const [id, item] of Object.entries(this.settings.items)) {
@@ -68,9 +75,11 @@ class ScoreGame {
       if (!change) {
         continue;
       }
-      chips += change.chips ?? 0;
-      multiplier += change.multiplier ?? 0;
-      times *= change.times ?? 1;
+      const copies = this.items[id];
+      chips += (change.chips ?? 0) * copies;
+      multiplier += (change.multiplier ?? 0) * copies;
+      times *= stackTimes(change.times ?? 1, copies);
+      balanceTimes *= change.balanceTimes ?? 1;
       balance ||= Boolean(change.balance);
       noPenalty ||= Boolean(change.noPenalty);
       worked.push({ id, name: item.name, tier: item.tier, quiet: Boolean(item.quiet) });
@@ -78,7 +87,7 @@ class ScoreGame {
     this.chips = roundToCents(this.chips + chips);
     this.multiplier = roundToCents((this.multiplier + multiplier) * times);
     if (balance) {
-      const average = roundToCents((this.chips + this.multiplier) / 2);
+      const average = roundToCents(((this.chips + this.multiplier) / 2) * balanceTimes);
       this.chips = average;
       this.multiplier = average;
     }
@@ -188,8 +197,8 @@ class ScoreGame {
       for (const [id, item] of Object.entries(this.settings.items)) {
         if (this.owns(id) && item.score) {
           const change = item.score({ game: this, item, id });
-          chips += change.chips ?? 0;
-          multiplier *= change.times ?? 1;
+          chips += (change.chips ?? 0) * this.items[id];
+          multiplier *= stackTimes(change.times ?? 1, this.items[id]);
         }
       }
     }
@@ -198,7 +207,7 @@ class ScoreGame {
 
   roundPoints() {
     const { chips, multiplier } = this.finalRound();
-    return Math.round(chips * multiplier);
+    return Math.min(Math.round(chips * multiplier), MAX_SCORE);
   }
 
   scoreRound() {
@@ -227,8 +236,8 @@ class ScoreGame {
   }
 
   earn(points) {
-    this.score += points;
-    this.earned += points;
+    this.score = Math.min(this.score + points, MAX_SCORE);
+    this.earned = Math.min(this.earned + points, MAX_SCORE);
   }
 
   // 0 is no fire. It grows the further this round is above the average recent one.
@@ -247,29 +256,20 @@ class ScoreGame {
     return this.items[id] > 0;
   }
 
+  // Every copy counts.
   ownedCount() {
-    return Object.keys(this.settings.items).filter((id) => this.owns(id)).length;
+    return Object.keys(this.settings.items).reduce((sum, id) => sum + (this.items[id] ?? 0), 0);
   }
 
-  // The items of a tier that can still come out of the chest.
-  itemsLeft(tier) {
-    return Object.keys(this.settings.items).filter(
-      (id) => this.settings.items[id].tier === tier && !this.owns(id),
-    );
-  }
-
-  // Every item you own makes the next chest more expensive.
+  // Every copy you own makes the next chest more expensive.
   chestPrice() {
     const { price, priceGrowth } = this.settings.chest;
     return Math.round((price * priceGrowth ** this.ownedCount()) / 10) * 10;
   }
 
-  // Chances from 0 to 1. A tier without items left shares its chance out among
-  // the others. Empty when you own everything.
+  // Chances from 0 to 1.
   chestOdds() {
-    const tiers = Object.entries(this.settings.chest.odds).filter(
-      ([tier]) => this.itemsLeft(tier).length > 0,
-    );
+    const tiers = Object.entries(this.settings.chest.odds);
     const total = tiers.reduce((sum, [, weight]) => sum + weight, 0);
     return Object.fromEntries(tiers.map(([tier, weight]) => [tier, weight / total]));
   }
@@ -277,17 +277,15 @@ class ScoreGame {
   // What the panel shows in the shop and in the list of your items.
   shop() {
     const all = Object.entries(this.settings.items);
-    const soldOut = this.ownedCount() === all.length;
     return {
       price: this.chestPrice(),
       odds: this.chestOdds(),
-      soldOut,
-      canOpen: !soldOut && this.score >= this.chestPrice(),
+      canOpen: this.score >= this.chestPrice(),
       itemCount: all.length,
       items: all
         .filter(([id]) => this.owns(id))
         .map(([id, { name, description, tier, sellPrice }]) => ({
-          id, name, description, tier, sellPrice,
+          id, name, description, tier, sellPrice, count: this.items[id],
         })),
     };
   }
@@ -299,10 +297,10 @@ class ScoreGame {
     }
     const id = this.pickItem();
     this.score -= this.chestPrice();
-    this.items[id] = 1;
+    this.items[id] = (this.items[id] ?? 0) + 1;
     const { name, description, tier } = this.settings.items[id];
     this.report("bought", {
-      item: { id, name, description, tier },
+      item: { id, name, description, tier, count: this.items[id] },
       // The items that flash past while the chest opens.
       flashing: Object.keys(this.settings.items),
     });
@@ -313,19 +311,24 @@ class ScoreGame {
     const tiers = Object.entries(this.chestOdds());
     let roll = this.random();
     const [tier] = tiers.find(([, chance]) => (roll -= chance) < 0) ?? tiers.at(-1);
-    const items = this.itemsLeft(tier);
+    const items = Object.keys(this.settings.items).filter(
+      (id) => this.settings.items[id].tier === tier,
+    );
     return items[Math.floor(this.random() * items.length)];
   }
 
-  // Raises the score but not the points earned, so it never gives levels.
+  // Sells one copy. Raises the score but not the points earned, so it never gives levels.
   sell(id) {
     if (!Object.hasOwn(this.settings.items, id) || !this.owns(id)) {
       return false;
     }
     const { sellPrice } = this.settings.items[id];
-    delete this.items[id];
-    delete this.memory[id];
-    this.score += sellPrice;
+    this.items[id] -= 1;
+    if (this.items[id] === 0) {
+      delete this.items[id];
+      delete this.memory[id];
+    }
+    this.score = Math.min(this.score + sellPrice, MAX_SCORE);
     this.report("sold", { points: sellPrice });
     return true;
   }
@@ -353,9 +356,15 @@ class ScoreGame {
   }
 }
 
+// Each copy adds the same bonus again: times 3 becomes times 5 with two copies.
+// Something that shrinks the multiplier shrinks it again with each copy.
+function stackTimes(times, copies) {
+  return times < 1 ? times ** copies : 1 + (times - 1) * copies;
+}
+
 // Keeps sums such as 0.1 + 0.2 from growing long tails.
 function roundToCents(value) {
-  return Math.round(value * 100) / 100;
+  return Math.min(Math.round(value * 100) / 100, MAX_BOX);
 }
 
 module.exports = { ScoreGame };

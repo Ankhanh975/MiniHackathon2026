@@ -9,6 +9,7 @@ const { getReachedLevel } = require("../src/progression");
 const { PopupSettings } = require("./popups");
 const { ScoreGame } = require("./score-game");
 const settings = require("./settings");
+const { TypingTimer } = require("./typing-timer");
 
 // The size until the panel has measured itself.
 const WINDOW = { width: 300, height: 344, margin: 16 };
@@ -61,7 +62,7 @@ function createPanel() {
     y: workArea.y + Math.round((workArea.height - WINDOW.height) / 2),
     width: WINDOW.width,
     height: WINDOW.height,
-    title: "Word Score",
+    title: "Typing Unbounded",
     frame: false,
     transparent: true,
     hasShadow: false,
@@ -104,7 +105,7 @@ function createTray(game) {
     pixels.set(i % size < size / 2 ? [235, 130, 45, 255] : [75, 70, 230, 255], i * 4);
   }
   tray = new Tray(nativeImage.createFromBitmap(pixels, { width: size, height: size }));
-  tray.setToolTip("Word Score");
+  tray.setToolTip("Typing Unbounded");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Reset score and items", click: () => game.reset() },
@@ -119,7 +120,7 @@ function stopWithError(message) {
   }
   quitting = true;
   console.error(message);
-  dialog.showErrorBox("Word Score stopped", message);
+  dialog.showErrorBox("Typing Unbounded stopped", message);
   app.quit();
 }
 
@@ -129,7 +130,7 @@ function playInputSound(name) {
   }
 }
 
-function startRecorder(game) {
+function startRecorder(game, onTap) {
   recorder = spawn(
     getPythonPath(),
     [path.join(__dirname, "word_recorder.py")],
@@ -140,6 +141,7 @@ function startRecorder(game) {
     const event = JSON.parse(line);
     if (event.type === "tap") {
       playInputSound("key");
+      onTap();
     } else if (event.type === "word") {
       game.wordFinished(event.length, event.valid, event.repeated, event.traits);
     } else if (event.type === "period") {
@@ -172,6 +174,7 @@ function startRecorder(game) {
 async function startWordPanel({ onScoreRaised }) {
   const popups = new PopupSettings(path.join(app.getPath("userData"), "settings.json"));
   ipcMain.handle("get-popups", () => popups.list());
+  ipcMain.handle("get-auto-chest", () => popups.autoChest);
   // Before the panel loads, because it sends its size at once.
   ipcMain.on("resize", (_event, size) => resizePanel(size));
   await createPanel();
@@ -206,12 +209,32 @@ async function startWordPanel({ onScoreRaised }) {
   });
   ipcMain.on("open-chest", () => game.openChest());
   ipcMain.on("sell", (_event, id) => game.sell(id));
+  // Without enough score nothing happens until the next time.
+  const typingTimer = new TypingTimer({
+    fullMs: settings.autoChestMs,
+    pauseMs: settings.pauseMs,
+    onFull: () => game.openChest(),
+  });
+  ipcMain.on("set-auto-chest", (_event, on) => {
+    popups.setAutoChest(on === true);
+    typingTimer.reset();
+  });
+  ipcMain.handle("reset-everything", () => {
+    typingTimer.reset();
+    popups.reset();
+    game.reset();
+    return popups.list();
+  });
   ipcMain.on("close", () => app.quit());
   ipcMain.on("set-popup", (_event, id, on) => popups.set(id, on === true));
   game.report("start");
   panel.showInactive();
   createTray(game);
-  startRecorder(game);
+  startRecorder(game, () => {
+    if (popups.autoChest) {
+      typingTimer.keyPressed();
+    }
+  });
   return { game, popups };
 }
 

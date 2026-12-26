@@ -13,14 +13,16 @@ const elements = Object.fromEntries(
     "item-count",
     "items",
     "item-details",
+    "auto-chest",
     "popups",
+    "reset",
     "minimize",
     "close",
   ].map((id) => [id, document.getElementById(id)]),
 );
 const PANEL_WIDTH = 300;
 const MINIMIZED_WIDTH = 190;
-const SELL_CONFIRM_MS = 3000;
+const CONFIRM_MS = 3000;
 let minimized = false;
 let newRoundTimer;
 let pauseAnimation;
@@ -88,18 +90,16 @@ const tierName = (tier) => tier[0].toUpperCase() + tier.slice(1);
 // Rounded, but never 0% for something that can happen.
 const percent = (chance) => `${Math.max(1, Math.round(chance * 100))}%`;
 
-function showShop({ price, odds, soldOut, canOpen, items, itemCount }) {
+function showShop({ price, odds, canOpen, items, itemCount }) {
   elements.odds.replaceChildren(
-    ...(soldOut
-      ? ["You found every item!"]
-      : Object.entries(odds).map(([tier, chance]) =>
-          create("span", `odds ${tier}`, `${tierName(tier)} ${percent(chance)}`),
-        )),
+    ...Object.entries(odds).map(([tier, chance]) =>
+      create("span", `odds ${tier}`, `${tierName(tier)} ${percent(chance)}`),
+    ),
   );
   const button = elements["open-chest"];
-  button.textContent = soldOut ? "Empty" : shortNumber(price, 1e6);
+  button.textContent = shortNumber(price, 1e6);
   button.disabled = !canOpen;
-  button.setAttribute("aria-label", soldOut ? "No items left" : `Open a chest for ${formatted(price)} points`);
+  button.setAttribute("aria-label", `Open a chest for ${formatted(price)} points`);
   elements["item-count"].textContent = `${items.length} / ${itemCount}`;
   showItems(items);
 }
@@ -122,26 +122,34 @@ function announcement(worked) {
   return loud.length ? `${loud[0].name}!` : undefined;
 }
 
-// The first click asks, so an item is never sold by accident.
-function createSellButton({ id, name, sellPrice }) {
-  const label = `Sell ${formatted(sellPrice)}`;
-  const button = create("button", "sell", label);
-  button.setAttribute("aria-label", `Sell ${name} for ${formatted(sellPrice)} points`);
-  let asking = false;
+// The first click asks, so nothing is sold or reset by accident.
+function createConfirmButton(className, label, question, onConfirm) {
+  const button = create("button", className, label);
+  let timer;
+  const stopAsking = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    button.textContent = label;
+    button.classList.remove("asking");
+  };
   button.addEventListener("click", () => {
-    if (asking) {
-      window.wordScore.sell(id);
+    if (timer) {
+      stopAsking();
+      onConfirm();
       return;
     }
-    asking = true;
-    button.textContent = "Sure?";
+    button.textContent = question;
     button.classList.add("asking");
-    setTimeout(() => {
-      asking = false;
-      button.textContent = label;
-      button.classList.remove("asking");
-    }, SELL_CONFIRM_MS);
+    timer = setTimeout(stopAsking, CONFIRM_MS);
   });
+  return button;
+}
+
+function createSellButton({ id, name, sellPrice }) {
+  const button = createConfirmButton("sell", `Sell ${formatted(sellPrice)}`, "Sure?", () =>
+    window.wordScore.sell(id),
+  );
+  button.setAttribute("aria-label", `Sell ${name} for ${formatted(sellPrice)} points`);
   return button;
 }
 
@@ -150,7 +158,7 @@ function showItems(items) {
   if (!items.some(({ id }) => id === selectedItem)) {
     selectedItem = undefined;
   }
-  const state = [selectedItem, ...items.map(({ id }) => id)].join();
+  const state = [selectedItem, ...items.map(({ id, count }) => `${id} ${count}`)].join();
   if (state === shownItems) {
     return;
   }
@@ -161,9 +169,12 @@ function showItems(items) {
     ...sorted.map((item) => {
       const button = create("button", `item ${item.tier}`);
       button.append(createSprite(item.id));
+      if (item.count > 1) {
+        button.append(create("span", "count", `×${shortNumber(item.count, 1000)}`));
+      }
       button.id = `item-${item.id}`;
       button.title = item.name;
-      button.setAttribute("aria-label", item.name);
+      button.setAttribute("aria-label", item.count > 1 ? `${item.name}, ${item.count} copies` : item.name);
       button.setAttribute("aria-pressed", item.id === selectedItem);
       button.addEventListener("click", () => {
         selectedItem = item.id;
@@ -181,7 +192,8 @@ function showItems(items) {
   }
   const row = create("div", `row ${item.tier}`);
   const name = create("div", "name", item.name);
-  name.append(create("span", "tier", tierName(item.tier)));
+  const copies = item.count > 1 ? ` ×${formatted(item.count)}` : "";
+  name.append(create("span", "tier", tierName(item.tier) + copies));
   row.append(
     createSprite(item.id),
     name,
@@ -229,7 +241,8 @@ elements.minimize.addEventListener("click", () => {
 
 elements.close.addEventListener("click", () => window.wordScore.close());
 
-window.wordScore.getPopups().then((popups) => {
+function showPopupSwitches(popups) {
+  elements.popups.replaceChildren();
   for (const { id, label, on } of popups) {
     const row = document.createElement("label");
     row.className = "switch";
@@ -241,7 +254,31 @@ window.wordScore.getPopups().then((popups) => {
     row.append(label, input);
     elements.popups.append(row);
   }
+}
+window.wordScore.getPopups().then(showPopupSwitches);
+
+window.wordScore.getAutoChest().then((on) => {
+  elements["auto-chest"].checked = on;
 });
+elements["auto-chest"].addEventListener("change", ({ target }) =>
+  window.wordScore.setAutoChest(target.checked),
+);
+
+function resetSound() {
+  const toggle = document.getElementById("sound-enabled");
+  const volume = document.getElementById("volume");
+  toggle.checked = toggle.defaultChecked;
+  volume.value = volume.defaultValue;
+  toggle.dispatchEvent(new Event("change")); // Applies and saves both.
+}
+
+elements.reset.append(
+  createConfirmButton("", "Reset everything", "Sure? Click to reset", async () => {
+    resetSound();
+    showPopupSwitches(await window.wordScore.resetEverything());
+    elements["auto-chest"].checked = false;
+  }),
+);
 
 const tabs = [...document.querySelectorAll("[role=tab]")];
 for (const tab of tabs) {

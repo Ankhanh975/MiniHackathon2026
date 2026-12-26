@@ -7,15 +7,18 @@ module.exports = {
   // Only items from the shop raise it.
   startingMultiplier: 1,
 
-  // The treasure chest is bought with the score and gives one item that you
-  // don't own yet. Its price is multiplied by priceGrowth for each item you own.
-  // odds are the chances of each tier in percent. Once you own a whole tier, its
-  // chance is shared out among the others.
+  // The treasure chest is bought with the score and gives one item, which
+  // can be another copy of one you own. Its price is multiplied by priceGrowth
+  // for each copy you own. odds are the chances of each tier in percent.
   chest: {
     price: 2000,
-    priceGrowth: 1.15,
+    priceGrowth: 1.07,
     odds: { common: 70, rare: 25, legendary: 5 },
   },
+
+  // With the switch in Settings on, a chest opens after this much typing.
+  // Pauses longer than pauseMs don't count.
+  autoChestMs: 30000,
 
   // What each item does, its tier and its selling price are in items.js.
   items: require("./items"),

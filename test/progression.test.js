@@ -77,3 +77,13 @@ test("requires more points for each successive level", () => {
   });
   assert.equal(getReachedLevel(step * 6, step * 6 + 1), undefined);
 });
+
+test("finds the right level for every score, however high", () => {
+  const { pointsPerLevel: step } = settings;
+  for (const level of [2, 3, 50, 1000, 99999, 1234567, 4000000]) {
+    const points = (level * (level - 1) * step) / 2;
+    assert.deepEqual(getReachedLevel(points - 1, points), { level, points });
+    assert.equal(getReachedLevel(points, points + 1), undefined);
+  }
+  assert.ok(getReachedLevel(0, Number.MAX_SAFE_INTEGER).level > 4000000);
+});

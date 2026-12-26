@@ -56,18 +56,17 @@ function getScrollReward(scrollCount, position, direction) {
   };
 }
 
+const pointsForLevel = (level) => (level * (level - 1) * pointsPerLevel) / 2;
+
 function getLevelForScore(score) {
-  let level = 1;
-  let pointsAtLevel = 0;
-  let pointsToNextLevel = pointsPerLevel;
-
-  while (score >= pointsAtLevel + pointsToNextLevel) {
-    pointsAtLevel += pointsToNextLevel;
-    level += 1;
-    pointsToNextLevel = level * pointsPerLevel;
+  // Solves score = level * (level - 1) / 2 * pointsPerLevel, because counting up
+  // takes too long for scores in the trillions.
+  const level = Math.floor((1 + Math.sqrt(1 + (8 * score) / pointsPerLevel)) / 2);
+  // The square root is rounded, so it can be one level off.
+  if (score < pointsForLevel(level)) {
+    return level - 1;
   }
-
-  return level;
+  return score >= pointsForLevel(level + 1) ? level + 1 : level;
 }
 
 // A reward can pass several levels at once. Only the highest one is celebrated.
@@ -79,7 +78,7 @@ function getReachedLevel(previousScore, nextScore) {
   }
   return {
     level,
-    points: (level * (level - 1) * pointsPerLevel) / 2,
+    points: pointsForLevel(level),
   };
 }
 

@@ -362,6 +362,58 @@ testItem(
   ["dramaQueen", "scrabbleGoblin", "vowelMovement", "thesaurusRex"],
 );
 
+// The chips and multiplier that count for a round with everything in it.
+function playRound(items, happenings) {
+  const game = new ScoreGame({ settings, items, random: () => 0, now: () => NOON, onChange: () => {} });
+  happenings(game);
+  const { chips, multiplier } = game;
+  const final = game.finalRound();
+  clearTimeout(game.pauseTimer);
+  return { chips, multiplier, final };
+}
+
+test("extra copies add the same chips and multiplier again", () => {
+  for (const [id, happenings, one, three] of [
+    ["even", (game) => { game.wordFinished(5); game.wordFinished(5); }, [10, 2], [10, 4]],
+    ["thesaurusRex", (game) => game.wordFinished(8), [28, 1], [68, 1]],
+    ["luckyPenny", (game) => game.wordFinished(5), [45, 1], [125, 1]],
+    ["streak", (game) => game.wordFinished(5), [5, 1.1], [5, 1.3]],
+    ["autocorrupt", (game) => game.wordFinished(5, false), [5, 3], [5, 7]],
+    ["goldenRetriever", (game) => { game.wordFinished(5); game.addPoints(9999); }, [505, 1], [1505, 1]],
+    ["doomScroller", (game) => {
+      for (let i = 0; i < 10; i += 1) game.wordFinished(5);
+      game.activity("scroll");
+      game.activity("scroll");
+    }, [50, 11], [50, 31]],
+  ]) {
+    for (const [copies, expected] of [[1, one], [3, three]]) {
+      const { chips, multiplier } = playRound({ [id]: copies }, happenings);
+      assert.deepEqual([chips, multiplier], expected, `${copies} ${id}`);
+    }
+  }
+});
+
+test("extra copies of items that multiply add their bonus again", () => {
+  const word = (traits) => (game) => game.wordFinished(5, true, false, traits);
+  assert.equal(playRound({ tacoCat: 3 }, word({ palindrome: true })).multiplier, 4);
+  assert.equal(playRound({ glassCannon: 2 }, word()).final.multiplier, 5);
+  assert.equal(playRound({ stuntman: 3 }, word()).final.chips, 755);
+  assert.equal(playRound({ collector: 2, even: 3 }, word()).final.multiplier, 2);
+  const wrong = playRound({ glassCannon: 2 }, (game) => {
+    game.multiplier = 11;
+    game.wordFinished(5, false);
+  });
+  assert.equal(wrong.final.multiplier, 2);
+});
+
+test("extra copies of Plasma make the average bigger once per round", () => {
+  const { chips, multiplier } = playRound({ plasma: 3 }, (game) => {
+    game.wordFinished(19);
+    for (let i = 0; i < 5; i += 1) game.periodPressed();
+  });
+  assert.deepEqual([chips, multiplier], [12, 12]);
+});
+
 test("every item has a test, a text, a tier and a selling price", () => {
   assert.deepEqual([...tested].sort(), Object.keys(settings.items).sort());
   for (const [id, { name, description, tier, sellPrice }] of Object.entries(settings.items)) {
