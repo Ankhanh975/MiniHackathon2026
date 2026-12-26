@@ -11,7 +11,7 @@ Click combos, hotkeys, scrolling and switching windows also add [points](../src/
 
 ## Shop and items
 
-You start without items. Open **Shop** to spend your score on the treasure chest. It gives one item that you don't own yet. Click while it opens to skip to the item.
+You start without items. Open **Shop** to spend your score on the treasure chest. It gives one item that you don't own yet. Click while it opens to skip to the item. With **Auto-open chests** on in Settings, a chest is bought at its normal price after every 30 seconds of typing. Pauses longer than 3 seconds don't count, and without enough score it waits for the next 30 seconds.
 
 - The first chest costs 2,000. Each item you own makes the next one 15% more expensive.
 - The odds are 70% Common, 25% Rare and 5% Legendary. Once you own a whole tier, its chance is shared out among the others. The shop shows the current price and odds.
@@ -62,7 +62,7 @@ You start without items. Open **Shop** to spend your score on the treasure chest
 - The word before a `.` is added first, so Plasma balances the whole sentence.
 - An item that says "in a round" starts counting again after the pause.
 
-Shop and Items open and close separately and stay that way after a restart. The **Settings** tab in the shop can hide the level up, scroll, click, hotkey and window switch pop-ups. Their points still count. **Reset everything** clears the score, level, items and round history, and sets the pop-up and sound settings back. It asks first and can't be undone.
+Shop and Items open and close separately and stay that way after a restart. The **Settings** tab in the shop can hide the level up, scroll, click, hotkey and window switch pop-ups. Their points still count. **Reset everything** clears the score, level, items and round history, sets the pop-up and sound settings back, and turns off Auto-open chests. It asks first and can't be undone.
 
 ## Run
 
@@ -72,7 +72,7 @@ It opens at the left edge of the screen. Drag it to move it. **−** shrinks it 
 
 ## Change the rules
 
-The pause length, the price and odds of the chest, the fire and the points for other actions are in `settings.js`. The items, with their numbers, tiers and selling prices, are in `items.js`, and their pictures are in `sprites.js`.
+The pause length, the price and odds of the chest, the time between automatic chests, the fire and the points for other actions are in `settings.js`. The items, with their numbers, tiers and selling prices, are in `items.js`, and their pictures are in `sprites.js`.
 
 ## What counts
 

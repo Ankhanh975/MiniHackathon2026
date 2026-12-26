@@ -585,7 +585,7 @@ main {
 #prize {
   position: relative;
   height: 80px;
-  margin-top: 26px;
+  margin-top: 10px;
 }
 
 #prize .sprite {
@@ -601,7 +601,7 @@ main {
   position: relative;
   width: 96px;
   height: 84px;
-  margin: 8px auto 0;
+  margin: 2px auto 0;
 }
 
 .lid,

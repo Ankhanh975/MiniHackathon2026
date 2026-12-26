@@ -13,6 +13,7 @@ const elements = Object.fromEntries(
     "item-count",
     "items",
     "item-details",
+    "auto-chest",
     "popups",
     "reset",
     "minimize",
@@ -254,6 +255,13 @@ function showPopupSwitches(popups) {
 }
 window.wordScore.getPopups().then(showPopupSwitches);
 
+window.wordScore.getAutoChest().then((on) => {
+  elements["auto-chest"].checked = on;
+});
+elements["auto-chest"].addEventListener("change", ({ target }) =>
+  window.wordScore.setAutoChest(target.checked),
+);
+
 function resetSound() {
   const toggle = document.getElementById("sound-enabled");
   const volume = document.getElementById("volume");
@@ -266,6 +274,7 @@ elements.reset.append(
   createConfirmButton("", "Reset everything", "Sure? Click to reset", async () => {
     resetSound();
     showPopupSwitches(await window.wordScore.resetEverything());
+    elements["auto-chest"].checked = false;
   }),
 );
 

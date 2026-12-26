@@ -17,6 +17,10 @@ module.exports = {
     odds: { common: 70, rare: 25, legendary: 5 },
   },
 
+  // With the switch in Settings on, a chest opens after this much typing.
+  // Pauses longer than pauseMs don't count.
+  autoChestMs: 30000,
+
   // What each item does, its tier and its selling price are in items.js.
   items: require("./items"),
 
