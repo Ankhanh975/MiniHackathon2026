@@ -3,7 +3,10 @@ const playGameSound = (() => {
   const toggle = document.getElementById("sound-enabled");
   const volume = document.getElementById("volume");
   const clips = new Map();
-  for (const name of ["word", "bonus", "score", "purchase", "level"]) {
+  for (const name of [
+    "key", "click", "double", "triple", "combo", "scroll", "hotkey", "window_switch",
+    "word", "miss", "bonus", "score", "purchase", "level", "reset", "start",
+  ]) {
     clips.set(name, new Audio("sounds/" + name + ".wav"));
   }
   try {
@@ -24,7 +27,7 @@ const playGameSound = (() => {
 
   function play(name) {
     const clip = clips.get(name);
-    if (!clip.volume) return;
+    if (!clip?.volume) return;
     clip.currentTime = 0;
     clip.play().catch(() => {}); // Device changes must not interrupt scoring.
   }
@@ -43,17 +46,25 @@ const playGameSound = (() => {
   volume.addEventListener("change", save);
   toggle.addEventListener("change", save);
 
-  let lastWord = -Infinity;
+  // High-resolution touchpads can emit dozens of events per gesture.
+  let lastScroll = -Infinity;
+  window.wordScore.onInputSound((name) => {
+    if (name === "scroll") {
+      const now = performance.now();
+      if (now - lastScroll < 45) return;
+      lastScroll = now;
+    }
+    play(name);
+  });
+
   return (event) => {
     if (event.levelUp) return play("level");
+    if (event.type === "start" || event.type === "reset") return play(event.type);
     if (event.type === "bought") return play("purchase");
-    if (event.type === "scored" && event.points > 0) return play("score");
+    if (event.type === "scored") return play(event.points > 0 ? "score" : "miss");
     if (event.type === "balanced" || event.type === "doom-scrolled" || event.doubled) {
       return play("bonus");
     }
-    if (event.type === "word" && event.valid && performance.now() - lastWord >= 120) {
-      lastWord = performance.now();
-      play("word");
-    }
+    if (event.type === "word") play(event.valid ? "word" : "miss");
   };
 })();

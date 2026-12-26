@@ -13,6 +13,7 @@ HC_ACTION = 0
 WH_MOUSE_LL = 14
 WM_MOUSEHWHEEL = 0x020E
 WM_MOUSEWHEEL = win32con.WM_MOUSEWHEEL
+OTHER_BUTTONS_DOWN = {0x0204, 0x0207, 0x020B}  # Right, middle, side buttons
 HOOKPROC = ctypes.WINFUNCTYPE(
     ctypes.c_ssize_t,
     ctypes.c_int,
@@ -181,6 +182,8 @@ def record_inputs():
     double_click_interval = win32gui.GetDoubleClickTime() / 1000
 
     def handle_mouse_message(code, message, data):
+        if code >= HC_ACTION and message in OTHER_BUTTONS_DOWN:
+            emit({"type": "other_click"})
         if code >= HC_ACTION and is_scroll_message(message):
             mouse_data = ctypes.cast(
                 data,

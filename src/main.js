@@ -9,7 +9,7 @@ const {
   getScrollReward,
 } = require("./progression");
 const { getPythonPath } = require("./python-path");
-const { startWordPanel } = require("../word-score/panel");
+const { startWordPanel, playInputSound } = require("../word-score/panel");
 
 let overlayWindow;
 let overlayBounds;
@@ -121,6 +121,7 @@ function handleMouseClick(event) {
     x: position.x,
     y: position.y,
   });
+  playInputSound(celebration.type);
   if (celebration.points > 0) {
     scoreGame.addPoints(celebration.points);
   }
@@ -160,6 +161,7 @@ function handleActivityReward(activityType, event) {
   }
 
   lastActivityRewardAt.set(activityType, now);
+  playInputSound(activityType);
   showPopup("activity-reward", {
     type: reward.type,
     label: reward.label,
@@ -243,6 +245,11 @@ function handleInputRecorderEvent(event) {
     return;
   }
 
+  if (event.type === "other_click") {
+    playInputSound("click");
+    return;
+  }
+
   if (event.type === "click") {
     handleMouseClick(event);
     return;
@@ -254,6 +261,7 @@ function handleInputRecorderEvent(event) {
   }
 
   if (event.type === "scroll") {
+    playInputSound("scroll");
     scoreGame.scrolled();
     handleActivityReward("scroll", event);
     return;

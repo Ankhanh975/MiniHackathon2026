@@ -35,7 +35,7 @@ npm start
 
 Drag the panel to move it. To reset the score and items or quit, right-click the blue and red icon in the system tray.
 
-Open **Shop → Settings** to mute sound effects or change their volume. Both preferences persist locally. Recognized words, bonuses, round scores, purchases and level-ups have separate sounds.
+Open **Shop → Settings** to mute sound effects or change their volume. Both preferences persist locally. Sounds cover key presses, mouse clicks and combos, scrolling, shortcuts, window switches, words, bonuses, scores, purchases, level-ups, startup and reset. Hiding a pop-up leaves its sound enabled. Held keys give one tap and rapid scroll ticks are spaced at least 45 ms apart.
 
 ## Tests
 

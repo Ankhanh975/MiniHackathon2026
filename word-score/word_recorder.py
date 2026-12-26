@@ -204,6 +204,9 @@ def record_words(tracker):
         if message in (WM_KEYUP, WM_SYSKEYUP):
             tracker.release(key)
         elif message in (WM_KEYDOWN, WM_SYSKEYDOWN):
+            # Anonymous tap, including modifiers and word boundaries. Skip auto-repeat.
+            if key not in tracker.held_keys:
+                emit({"type": "tap"})
             window = user32.GetForegroundWindow()
             if window != active_window:
                 active_window = window

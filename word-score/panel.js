@@ -125,6 +125,12 @@ function stopWithError(message) {
   app.quit();
 }
 
+function playInputSound(name) {
+  if (!quitting && panel && !panel.isDestroyed()) {
+    panel.webContents.send("input-sound", name);
+  }
+}
+
 function startRecorder(game) {
   recorder = spawn(
     getPythonPath(),
@@ -134,7 +140,9 @@ function startRecorder(game) {
 
   readline.createInterface({ input: recorder.stdout }).on("line", (line) => {
     const event = JSON.parse(line);
-    if (event.type === "word") {
+    if (event.type === "tap") {
+      playInputSound("key");
+    } else if (event.type === "word") {
       game.wordFinished(event.length, event.valid, event.repeated);
     } else if (event.type === "period") {
       game.periodPressed();
@@ -179,7 +187,7 @@ async function startWordPanel({ onScoreRaised }) {
       }
       panel.webContents.send("game-event", {
         ...event,
-        levelUp: Boolean(getReachedLevel(savedEarned, earned)),
+        levelUp: earned > savedEarned && Boolean(getReachedLevel(savedEarned, earned)),
         pauseMs: settings.pauseMs,
         shop: game.shopItems(),
       });
@@ -211,4 +219,4 @@ app.on("will-quit", () => {
   recorder?.kill();
 });
 
-module.exports = { startWordPanel };
+module.exports = { startWordPanel, playInputSound };
