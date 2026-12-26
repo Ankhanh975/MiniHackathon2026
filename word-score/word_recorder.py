@@ -186,14 +186,14 @@ def record_words():
             shortcut = is_shortcut()
             shifted = is_down(VK_SHIFT) or is_down(0xA0) or is_down(0xA1)
             period = tracker.is_period(key, shortcut, shifted)
-            result = tracker.press(key, shortcut, shifted)
-            if result:
-                length, valid = result
+            word = tracker.press(key, shortcut, shifted)
+            if word:
+                length, valid = word
                 emit({"type": "word", "length": length, "valid": valid})
             # After the word, so that Plasma balances the whole sentence.
             if period:
                 emit({"type": "period"})
-            elif not result and key not in MODIFIER_KEYS:
+            elif not word and key not in MODIFIER_KEYS:
                 emit({"type": "key"})
         return result
 
