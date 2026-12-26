@@ -7,6 +7,19 @@ body {
   background: transparent;
 }
 
+#drawing-surface {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+body.drawing-mode #drawing-surface {
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
 .test-rectangle {
   position: fixed;
   top: 20%;
@@ -18,6 +31,18 @@ body {
   background: rgb(255 77 109 / 12%);
   box-sizing: border-box;
   animation: spin 4s linear infinite;
+}
+
+#mode-indicator {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: white;
+  background: rgb(25 25 25 / 85%);
+  font: 14px sans-serif;
+  pointer-events: none;
 }
 
 @keyframes spin {
