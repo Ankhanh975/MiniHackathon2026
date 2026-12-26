@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { getActivityReward, getTypingReward } = require("../src/progression");
+const {
+  getActivityReward,
+  getReachedXpMilestones,
+  getTypingReward,
+} = require("../src/progression");
 
 test("returns XP rewards for typing, scrolling, and switching windows", () => {
   assert.deepEqual(getActivityReward("key_press"), {
@@ -37,4 +41,16 @@ test("batches every keypress into the XP reward and keeps its cursor position", 
     y: 90,
   });
   assert.equal(getTypingReward(0, { x: 145, y: 90 }), undefined);
+});
+
+test("returns each 100 XP milestone crossed by a reward", () => {
+  assert.deepEqual(getReachedXpMilestones(99, 101), [
+    { level: 1, xp: 100 },
+  ]);
+  assert.deepEqual(getReachedXpMilestones(95, 305), [
+    { level: 1, xp: 100 },
+    { level: 2, xp: 200 },
+    { level: 3, xp: 300 },
+  ]);
+  assert.deepEqual(getReachedXpMilestones(100, 100), []);
 });

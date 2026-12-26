@@ -106,11 +106,25 @@ body {
   --color-end: rgb(255 198 72 / 82%);
 }
 
+.milestone {
+  --accent: #fff09a;
+  --glow: #ff7a00;
+  --color-start: rgb(255 65 0 / 92%);
+  --color-middle: rgb(255 180 0 / 92%);
+  --color-end: rgb(255 48 127 / 90%);
+}
+
 .particles {
   position: absolute;
   z-index: 0;
   inset: 0;
   pointer-events: none;
+}
+
+.firework {
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 .particle {
@@ -163,6 +177,19 @@ body {
   font-size: 20px;
 }
 
+.milestone .label {
+  font-size: 23px;
+}
+
+.milestone .points {
+  font-size: 15px;
+}
+
+.milestone .particle {
+  animation-duration: 1100ms;
+  animation-delay: var(--firework-delay, 0ms);
+}
+
 .points {
   color: #f4ffb2;
   font-size: 13px;
@@ -174,26 +201,26 @@ body {
 @keyframes reward-pop {
   0% {
     opacity: 0;
-    transform: translate(-50%, calc(-100% + 6px)) scale(0.55);
+    transform: var(--flow-transform-0, translate(-50%, calc(-100% + 6px))) scale(0.55);
   }
 
   16% {
     opacity: 1;
-    transform: translate(-50%, calc(-100% - 25px)) scale(1.12);
+    transform: var(--flow-transform-1, translate(-50%, calc(-100% - 25px))) scale(1.12);
   }
 
   30% {
-    transform: translate(-50%, calc(-100% - 15px)) scale(1);
+    transform: var(--flow-transform-2, translate(-50%, calc(-100% - 15px))) scale(1);
   }
 
   76% {
     opacity: 1;
-    transform: translate(-50%, calc(-100% - 20px)) scale(1);
+    transform: var(--flow-transform-3, translate(-50%, calc(-100% - 20px))) scale(1);
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, calc(-100% - 38px)) scale(0.96);
+    transform: var(--flow-transform-4, translate(-50%, calc(-100% - 38px))) scale(0.96);
   }
 }
 
