@@ -7,6 +7,6 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld("overlay", {
-  onTargetWindowChanged: (callback) => subscribe("target-window-changed", callback),
-  onDrawingModeChanged: (callback) => subscribe("drawing-mode-changed", callback),
+  onMouseClickCelebration: (callback) => subscribe("mouse-click-celebration", callback),
+  onKeyboardActivity: (callback) => subscribe("keyboard-activity", callback),
 });

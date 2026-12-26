@@ -1,10 +1,14 @@
-const { app, BrowserWindow, globalShortcut } = require("electron");
+const { app, BrowserWindow, screen } = require("electron");
+const { spawn } = require("node:child_process");
 const path = require("node:path");
-const { getWindowProfileId } = require("./window-profile-id");
+const { getClickCelebration } = require("./click-celebration");
 
 let overlayWindow;
-let drawingMode = false;
-let activeWindowProfileId;
+let activeWindowBounds;
+let inputRecorder;
+let inputRecorderOutput = "";
+let keyboardPressCount = 0;
+let shuttingDown = false;
 
 function createOverlayWindow() {
   overlayWindow = new BrowserWindow({
@@ -32,12 +36,6 @@ function createOverlayWindow() {
   overlayWindow.setIgnoreMouseEvents(true);
 }
 
-function getAppId(windowInfo) {
-  const owner = windowInfo.owner;
-  const id = owner.path || owner.bundleId || owner.name || String(owner.processId);
-  return process.platform === "win32" ? id.toLowerCase() : id;
-}
-
 function hasValidBounds(bounds) {
   return (
     Number.isFinite(bounds.x) &&
@@ -55,7 +53,7 @@ async function startTrackingActiveWindow() {
   async function updateOverlay() {
     try {
       const target = await activeWindow();
-      const targetBounds = target && (target.contentBounds || target.bounds);
+      const targetBounds = target && (target.bounds || target.contentBounds);
 
       if (
         !target ||
@@ -65,31 +63,29 @@ async function startTrackingActiveWindow() {
         target.owner.processId === process.pid ||
         !hasValidBounds(targetBounds)
       ) {
-        activeWindowProfileId = undefined;
+        activeWindowBounds = undefined;
         overlayWindow.hide();
         return;
       }
 
-      const profileId = getWindowProfileId(target);
+      const dipBounds = screen.screenToDipRect(null, targetBounds);
       const bounds = {
-        x: Math.round(targetBounds.x),
-        y: Math.round(targetBounds.y),
-        width: Math.round(targetBounds.width),
-        height: Math.round(targetBounds.height),
+        x: Math.round(dipBounds.x),
+        y: Math.round(dipBounds.y),
+        width: Math.round(dipBounds.width),
+        height: Math.round(dipBounds.height),
       };
 
-      overlayWindow.setBounds(bounds);
-      if (!overlayWindow.isVisible()) {
-        overlayWindow.showInactive();
+      if (!hasValidBounds(bounds)) {
+        activeWindowBounds = undefined;
+        overlayWindow.hide();
+        return;
       }
 
-      if (profileId !== activeWindowProfileId) {
-        activeWindowProfileId = profileId;
-        overlayWindow.webContents.send("target-window-changed", {
-          profileId,
-          appName: target.owner.name,
-          windowTitle: target.title,
-        });
+      overlayWindow.setBounds(bounds);
+      activeWindowBounds = bounds;
+      if (!overlayWindow.isVisible()) {
+        overlayWindow.showInactive();
       }
     } catch (error) {
       console.error("Unable to update the active window overlay:", error);
@@ -101,20 +97,113 @@ async function startTrackingActiveWindow() {
   updateOverlay();
 }
 
-function toggleDrawingMode() {
-  drawingMode = !drawingMode;
-  overlayWindow.setIgnoreMouseEvents(!drawingMode);
-  overlayWindow.webContents.send("drawing-mode-changed", drawingMode);
+function handleMouseClick(event) {
+  const celebration = getClickCelebration(event);
+  if (!celebration || !activeWindowBounds || !overlayWindow.isVisible()) {
+    return;
+  }
+
+  const point = screen.screenToDipPoint({
+    x: celebration.x,
+    y: celebration.y,
+  });
+  if (
+    point.x < activeWindowBounds.x ||
+    point.y < activeWindowBounds.y ||
+    point.x >= activeWindowBounds.x + activeWindowBounds.width ||
+    point.y >= activeWindowBounds.y + activeWindowBounds.height
+  ) {
+    return;
+  }
+
+  overlayWindow.webContents.send("mouse-click-celebration", {
+    type: celebration.type,
+    clicks: celebration.clicks,
+    xp: celebration.xp,
+    x: point.x - activeWindowBounds.x,
+    y: point.y - activeWindowBounds.y,
+  });
+}
+
+function handleInputRecorderEvent(event) {
+  if (!event || typeof event !== "object" || Array.isArray(event)) {
+    console.error("Python input recorder emitted an invalid event.");
+    return;
+  }
+
+  if (event.type === "click") {
+    handleMouseClick(event);
+    return;
+  }
+
+  if (event.type === "key_press") {
+    keyboardPressCount += 1;
+    overlayWindow.webContents.send("keyboard-activity", keyboardPressCount);
+    return;
+  }
+
+  console.error("Python input recorder emitted an unknown event:", event.type);
+}
+
+function startInputRecorder() {
+  if (process.platform !== "win32") {
+    throw new Error("Global input recording requires Windows and pywin32.");
+  }
+
+  const scriptPath = path.join(__dirname, "input_recorder.py");
+  inputRecorder = spawn(process.env.PYTHON || "python", [scriptPath], {
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  inputRecorder.stdout.setEncoding("utf8");
+  inputRecorder.stdout.on("data", (chunk) => {
+    inputRecorderOutput += chunk;
+    let newlineIndex = inputRecorderOutput.indexOf("\n");
+    while (newlineIndex !== -1) {
+      const line = inputRecorderOutput.slice(0, newlineIndex).trim();
+      inputRecorderOutput = inputRecorderOutput.slice(newlineIndex + 1);
+      if (line) {
+        let event;
+        try {
+          event = JSON.parse(line);
+        } catch (error) {
+          console.error("Unable to parse Python input recorder output:", error);
+        }
+        if (event !== undefined) {
+          handleInputRecorderEvent(event);
+        }
+      }
+      newlineIndex = inputRecorderOutput.indexOf("\n");
+    }
+  });
+  inputRecorder.stderr.setEncoding("utf8");
+  inputRecorder.stderr.on("data", (chunk) => {
+    console.error("Python input recorder:", chunk.trim());
+  });
+  inputRecorder.on("error", (error) => {
+    console.error("Unable to start the Python input recorder:", error);
+    app.quit();
+  });
+  inputRecorder.on("close", (code, signal) => {
+    inputRecorder = undefined;
+    if (inputRecorderOutput.trim()) {
+      console.error("Python input recorder exited with incomplete output.");
+      inputRecorderOutput = "";
+    }
+    if (!shuttingDown) {
+      console.error(
+        `Python input recorder exited unexpectedly (code ${code}, signal ${signal}).`,
+      );
+      app.quit();
+    }
+  });
 }
 
 app.whenReady().then(() => {
   createOverlayWindow();
   return overlayWindow.loadFile(path.join(__dirname, "index.html"));
 }).then(() => {
-  if (!globalShortcut.register("CommandOrControl+Shift+Space", toggleDrawingMode)) {
-    console.error("Unable to register Ctrl+Shift+Space for drawing mode.");
-  }
-
+  startInputRecorder();
   return startTrackingActiveWindow();
 }).catch((error) => {
   console.error("Unable to start the app overlay:", error);
@@ -122,7 +211,10 @@ app.whenReady().then(() => {
 });
 
 app.on("will-quit", () => {
-  globalShortcut.unregisterAll();
+  shuttingDown = true;
+  if (inputRecorder) {
+    inputRecorder.kill();
+  }
 });
 
 app.on("window-all-closed", () => {
