@@ -28,13 +28,18 @@
         </div>
         <div class="pause"><div id="pause-bar"></div></div>
       </section>
-      <button id="shop-button" type="button" aria-expanded="false">Shop</button>
-      <section id="shop" hidden>
+      <button class="section-button" type="button" aria-expanded="false" aria-controls="shop">Shop</button>
+      <section id="shop" class="section" hidden>
         <div class="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected="true" aria-controls="items">Items</button>
+          <button type="button" role="tab" aria-selected="true" aria-controls="chests">Chests</button>
           <button type="button" role="tab" aria-selected="false" aria-controls="settings">Settings</button>
         </div>
-        <div id="items" role="tabpanel"></div>
+        <div id="chests" role="tabpanel">
+          <div class="chest" aria-hidden="true"></div>
+          <div class="name">Treasure chest</div>
+          <button id="open-chest" type="button"></button>
+          <div id="odds" class="description"></div>
+        </div>
         <div id="settings" role="tabpanel" hidden>
           <label class="switch">Sound effects
             <input type="checkbox" role="switch" id="sound-enabled" checked />
@@ -47,9 +52,34 @@
           <div class="settings-note">Hidden pop-ups still give points.</div>
         </div>
       </section>
+      <button class="section-button" type="button" aria-expanded="false" aria-controls="items-section">Items<span id="item-count"></span></button>
+      <section id="items-section" class="section" hidden>
+        <div id="items"></div>
+        <div id="item-details"></div>
+      </section>
+      <section id="chest-scene" hidden>
+        <div class="rays"></div>
+        <div id="prize"></div>
+        <div id="big-chest">
+          <div class="lid"></div>
+          <div class="glow"></div>
+          <div class="chest-body"></div>
+        </div>
+        <div class="prize-text" role="status">
+          <div id="prize-name"></div>
+          <div id="prize-tier"></div>
+          <div id="prize-description"></div>
+        </div>
+        <div id="chest-hint"></div>
+      </section>
     </main>
-    <script src="fire.js"></script>
     <script src="sounds.js"></script>
+    <script src="audio.js"></script>
+    <script src="chest-sound.js"></script>
+    <script src="sprites.js"></script>
+    <script src="chest.js"></script>
+    <script src="fire-sound.js"></script>
+    <script src="fire.js"></script>
     <script src="overlay.js"></script>
   </body>
 </html>

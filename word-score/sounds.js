@@ -60,9 +60,9 @@ const playGameSound = (() => {
   return (event) => {
     if (event.levelUp) return play("level");
     if (event.type === "start" || event.type === "reset") return play(event.type);
-    if (event.type === "bought") return play("purchase");
+    if (event.type === "bought" || event.type === "sold") return play("purchase");
     if (event.type === "scored") return play(event.points > 0 ? "score" : "miss");
-    if (event.type === "balanced" || event.type === "doom-scrolled" || event.doubled) {
+    if (event.type === "bonus" || event.worked?.some(({ quiet }) => !quiet)) {
       return play("bonus");
     }
     if (event.type === "word") play(event.valid ? "word" : "miss");

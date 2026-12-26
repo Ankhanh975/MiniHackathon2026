@@ -2,7 +2,7 @@
 
 A Windows desktop overlay that makes everyday computer use feel like a game. It has two parts:
 
-- **Word score panel** (`word-score`): each word you finish with Space or a period adds its length to your chips. When you pause, chips x multiplier is added to your score. Spend the score in the shop on items that add chips and multiplier. [Rules and settings](word-score/README.md)
+- **Word score panel** (`word-score`): each word you finish with Space or a period adds its length to your chips. When you pause, chips x multiplier is added to your score. Spend the score in the shop on treasure chests with items that raise chips and multiplier. [Rules and settings](word-score/README.md)
 - **Pop-ups** (`src`): click combos, hotkeys, scrolling and switching windows add points straight to the same score. [Points](src/README.md)
 
 The numbers are in `word-score/settings.js`. Typed words are checked in memory against a local English dictionary; text is never saved or transmitted.

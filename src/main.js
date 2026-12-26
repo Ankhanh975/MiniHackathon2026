@@ -81,6 +81,7 @@ async function startTrackingWindowSwitches() {
       }
       activeWindowId = target.id;
       if (switchedWindows) {
+        scoreGame.activity("windowSwitch");
         handleActivityReward("window_switch");
       }
     } catch (error) {
@@ -256,13 +257,14 @@ function handleInputRecorderEvent(event) {
   }
 
   if (event.type === "hotkey") {
+    scoreGame.activity("hotkey");
     handleActivityReward("hotkey", event);
     return;
   }
 
   if (event.type === "scroll") {
     playInputSound("scroll");
-    scoreGame.scrolled();
+    scoreGame.activity("scroll");
     handleActivityReward("scroll", event);
     return;
   }

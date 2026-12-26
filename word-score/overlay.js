@@ -8,21 +8,39 @@ const elements = Object.fromEntries(
     "multiplier",
     "message",
     "pause-bar",
-    "shop-button",
-    "shop",
+    "odds",
+    "open-chest",
+    "item-count",
     "items",
+    "item-details",
     "popups",
     "minimize",
     "close",
   ].map((id) => [id, document.getElementById(id)]),
 );
-const view = { shopOpen: false, minimized: false };
+const PANEL_WIDTH = 300;
+const MINIMIZED_WIDTH = 190;
+const SELL_CONFIRM_MS = 3000;
+let minimized = false;
 let newRoundTimer;
 let pauseAnimation;
-const itemRows = new Map();
+const TIERS = ["legendary", "rare", "common"];
+let shownItems;
+let selectedItem;
+// The shop as it was before the chest, until the chest shows what was inside.
+let chestOpening = false;
+let latestShop;
+
+// Big numbers become 1.23M, so that they fit.
+function shortNumber(value, limit) {
+  return value.toLocaleString("en-US", {
+    notation: value >= limit ? "compact" : "standard",
+    maximumFractionDigits: 2,
+  });
+}
 
 function show(id, value) {
-  const text = value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const text = shortNumber(value, id === "score" ? 1e9 : 1e5);
   elements[id].textContent = text;
   if (id === "score") {
     elements["mini-score"].textContent = text;
@@ -38,10 +56,10 @@ function bump(id) {
   );
 }
 
-function showRound({ chips, multiplier, onFire }) {
+function showRound({ chips, multiplier, fireLevel }) {
   clearTimeout(newRoundTimer);
   newRoundTimer = undefined;
-  setFire(onFire);
+  setFire(fireLevel);
   show("chips", chips);
   show("multiplier", multiplier);
 }
@@ -54,56 +72,159 @@ function restartPauseBar(pauseMs) {
   );
 }
 
-function createItemRow({ id, name, description }) {
-  const row = document.createElement("div");
-  row.className = "item";
-  const title = document.createElement("div");
-  title.className = "item-name";
-  const text = document.createElement("div");
-  text.className = "item-description";
-  text.textContent = description;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.addEventListener("click", () => window.wordScore.buy(id));
-  row.append(title, button, text);
-  elements.items.append(row);
-  return { title, button, name };
+function create(tag, className, text = "") {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  if (tag === "button") {
+    element.type = "button";
+  }
+  return element;
 }
 
-function showShopItems(items) {
-  for (const item of items) {
-    if (!itemRows.has(item.id)) {
-      itemRows.set(item.id, createItemRow(item));
-    }
-    const { title, button, name } = itemRows.get(item.id);
-    const price = item.price.toLocaleString("en-US");
-    title.textContent = item.level > 1 ? `${name} ×${item.level}` : name;
-    button.textContent = item.soldOut ? "Owned" : price;
-    button.disabled = !item.canBuy;
-    button.setAttribute(
-      "aria-label",
-      item.soldOut ? `${name}, owned` : `Buy ${name} for ${price} points`,
+const formatted = (points) => points.toLocaleString("en-US");
+const tierName = (tier) => tier[0].toUpperCase() + tier.slice(1);
+
+// Rounded, but never 0% for something that can happen.
+const percent = (chance) => `${Math.max(1, Math.round(chance * 100))}%`;
+
+function showShop({ price, odds, soldOut, canOpen, items, itemCount }) {
+  elements.odds.replaceChildren(
+    ...(soldOut
+      ? ["You found every item!"]
+      : Object.entries(odds).map(([tier, chance]) =>
+          create("span", `odds ${tier}`, `${tierName(tier)} ${percent(chance)}`),
+        )),
+  );
+  const button = elements["open-chest"];
+  button.textContent = soldOut ? "Empty" : shortNumber(price, 1e6);
+  button.disabled = !canOpen;
+  button.setAttribute("aria-label", soldOut ? "No items left" : `Open a chest for ${formatted(price)} points`);
+  elements["item-count"].textContent = `${items.length} / ${itemCount}`;
+  showItems(items);
+}
+elements["open-chest"].addEventListener("click", () => window.wordScore.openChest());
+
+// Announces what worked and lights up its sprite.
+function showWorked(worked = []) {
+  for (const { id } of worked) {
+    document.getElementById(`item-${id}`)?.animate(
+      [{ transform: "scale(1.35)", filter: "brightness(1.8)" }, { transform: "none", filter: "none" }],
+      { duration: 350, easing: "ease-out" },
     );
   }
 }
 
-elements["shop-button"].addEventListener("click", () => {
-  const open = !view.shopOpen;
-  view.shopOpen = open;
-  elements.shop.hidden = !open;
-  elements["shop-button"].textContent = open ? "Close shop" : "Shop";
-  elements["shop-button"].setAttribute("aria-expanded", open);
-  window.wordScore.resize(view);
-});
+// The rarest item that worked, without those that work on almost every word.
+function announcement(worked) {
+  const loud = worked.filter(({ quiet }) => !quiet);
+  loud.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier));
+  return loud.length ? `${loud[0].name}!` : undefined;
+}
+
+// The first click asks, so an item is never sold by accident.
+function createSellButton({ id, name, sellPrice }) {
+  const label = `Sell ${formatted(sellPrice)}`;
+  const button = create("button", "sell", label);
+  button.setAttribute("aria-label", `Sell ${name} for ${formatted(sellPrice)} points`);
+  let asking = false;
+  button.addEventListener("click", () => {
+    if (asking) {
+      window.wordScore.sell(id);
+      return;
+    }
+    asking = true;
+    button.textContent = "Sure?";
+    button.classList.add("asking");
+    setTimeout(() => {
+      asking = false;
+      button.textContent = label;
+      button.classList.remove("asking");
+    }, SELL_CONFIRM_MS);
+  });
+  return button;
+}
+
+// A grid of sprites, rarest first. The details of the selected one are below it.
+function showItems(items) {
+  if (!items.some(({ id }) => id === selectedItem)) {
+    selectedItem = undefined;
+  }
+  const state = [selectedItem, ...items.map(({ id }) => id)].join();
+  if (state === shownItems) {
+    return;
+  }
+  shownItems = state;
+  const sorted = [...items].sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier));
+  selectedItem ??= sorted[0]?.id;
+  elements.items.replaceChildren(
+    ...sorted.map((item) => {
+      const button = create("button", `item ${item.tier}`);
+      button.append(createSprite(item.id));
+      button.id = `item-${item.id}`;
+      button.title = item.name;
+      button.setAttribute("aria-label", item.name);
+      button.setAttribute("aria-pressed", item.id === selectedItem);
+      button.addEventListener("click", () => {
+        selectedItem = item.id;
+        showItems(items);
+      });
+      return button;
+    }),
+  );
+  const item = items.find(({ id }) => id === selectedItem);
+  if (!item) {
+    elements["item-details"].replaceChildren(
+      create("div", "empty", "No items yet. Open a chest in the shop."),
+    );
+    return;
+  }
+  const row = create("div", `row ${item.tier}`);
+  const name = create("div", "name", item.name);
+  name.append(create("span", "tier", tierName(item.tier)));
+  row.append(
+    createSprite(item.id),
+    name,
+    createSellButton(item),
+    create("div", "description", item.description),
+  );
+  elements["item-details"].replaceChildren(row);
+}
+
+// Makes the window exactly as big as the panel.
+function fitWindow() {
+  const main = document.querySelector("main");
+  window.wordScore.resize({
+    width: minimized ? MINIMIZED_WIDTH : PANEL_WIDTH,
+    // The margins and the shadow under the panel.
+    height: main.offsetHeight + 12,
+  });
+}
+new ResizeObserver(fitWindow).observe(document.querySelector("main"));
+
+// Shop and Items open and close on their own and stay that way after a restart.
+for (const button of document.querySelectorAll(".section-button")) {
+  const id = button.getAttribute("aria-controls");
+  const setOpen = (open) => {
+    document.getElementById(id).hidden = !open;
+    button.setAttribute("aria-expanded", open);
+  };
+  setOpen(localStorage.getItem(`${id}-open`) === "true");
+  button.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") !== "true";
+    setOpen(open);
+    localStorage.setItem(`${id}-open`, open);
+  });
+}
 
 elements.minimize.addEventListener("click", () => {
-  view.minimized = !view.minimized;
-  document.body.classList.toggle("minimized", view.minimized);
-  const label = view.minimized ? "Open panel" : "Minimize";
-  elements.minimize.textContent = view.minimized ? "+" : "\u2212";
+  minimized = !minimized;
+  document.body.classList.toggle("minimized", minimized);
+  const label = minimized ? "Open panel" : "Minimize";
+  elements.minimize.textContent = minimized ? "+" : "\u2212";
   elements.minimize.title = label;
   elements.minimize.setAttribute("aria-label", label);
-  window.wordScore.resize(view);
+  fitWindow();
 });
 
 elements.close.addEventListener("click", () => window.wordScore.close());
@@ -140,10 +261,22 @@ window.wordScore.onGameEvent((event) => {
     return;
   }
 
-  showShopItems(event.shop);
+  latestShop = event.shop;
+  if (event.type === "bought") {
+    chestOpening = true;
+    openChestScene(event.item, event.flashing, () => {
+      chestOpening = false;
+      selectedItem = event.item.id;
+      showShop(latestShop);
+    });
+  }
+  if (!chestOpening) {
+    showShop(latestShop);
+  }
+  showWorked(event.worked);
 
-  // Buying leaves the round on screen alone.
-  if (event.type === "points" || event.type === "bought") {
+  // Buying and selling leave the round on screen alone.
+  if (["points", "bought", "sold"].includes(event.type)) {
     show("score", event.score);
     bump("score");
     return;
@@ -151,12 +284,17 @@ window.wordScore.onGameEvent((event) => {
 
   if (event.type === "scored") {
     // Leave the finished round on screen for a moment before clearing it.
-    elements.message.textContent = `+${event.points.toLocaleString("en-US")}`;
-    // Stuntman adds its chips at this moment.
-    const chipsBefore = elements.chips.textContent;
-    show("chips", event.finalChips);
-    if (elements.chips.textContent !== chipsBefore) {
-      bump("chips");
+    elements.message.textContent = `+${shortNumber(event.points, 1e9)}`;
+    // Items such as Stuntman work at this moment.
+    for (const [id, value] of [
+      ["chips", event.finalChips],
+      ["multiplier", event.finalMultiplier],
+    ]) {
+      const before = elements[id].textContent;
+      show(id, value);
+      if (elements[id].textContent !== before) {
+        bump(id);
+      }
     }
     show("score", event.score);
     bump("score");
@@ -167,25 +305,32 @@ window.wordScore.onGameEvent((event) => {
     return;
   }
 
+  const chipsBefore = elements.chips.textContent;
   const multiplierBefore = elements.multiplier.textContent;
   showRound(event);
   show("score", event.score);
   if (event.type === "word") {
-    elements.message.textContent = `${event.doubled ? "Double! " : ""}+${event.points} chips`;
+    elements.message.textContent =
+      announcement(event.worked) ?? `+${shortNumber(event.points, 1e5)} chips`;
     bump("chips");
     if (elements.multiplier.textContent !== multiplierBefore) {
       bump("multiplier");
     }
     restartPauseBar(event.pauseMs);
-  } else if (event.type === "doom-scrolled") {
-    // The pause keeps running, so its bar does too.
-    elements.message.textContent = `Doom scroll! +${event.points}`;
-    bump("multiplier");
-  } else if (event.type === "balanced") {
-    elements.message.textContent = "Balanced!";
-    bump("chips");
-    bump("multiplier");
-    restartPauseBar(event.pauseMs);
+  } else if (event.type === "bonus") {
+    const text = announcement(event.worked);
+    if (text) {
+      elements.message.textContent = text;
+    }
+    if (elements.chips.textContent !== chipsBefore) {
+      bump("chips");
+    }
+    if (elements.multiplier.textContent !== multiplierBefore) {
+      bump("multiplier");
+    }
+    if (event.pauseRestarted) {
+      restartPauseBar(event.pauseMs);
+    }
   } else {
     elements.message.textContent = "";
     pauseAnimation?.cancel();

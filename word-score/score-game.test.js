@@ -2,20 +2,19 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { ScoreGame } = require("./score-game");
 
+const gameSettings = require("./settings");
+
+// The real items, with small numbers for everything else.
 const settings = {
   pauseMs: 3000,
   startingMultiplier: 1,
-  fire: { timesAverage: 5, averageRounds: 4, minRounds: 3 },
-  shop: {
-    hands: { price: 100, priceGrowth: 1.5, chipsPerWord: 1 },
-    streak: { price: 500, maxLevel: 1, step: 0.1, maxStep: 1 },
-    plasma: { price: 1000, maxLevel: 1 },
-    even: { price: 300, maxLevel: 1, everyWords: 2, multiplier: 1 },
-    stuntman: { price: 40000, maxLevel: 1, chips: 250 },
-    doppelganger: { price: 5000, maxLevel: 1, multiplier: 1 },
-    doomScroller: { price: 2000, maxLevel: 1, minWords: 10, multiplier: 10 },
-  },
+  fire: { levels: [5, 10, 20], averageRounds: 4, minRounds: 3 },
+  chest: { price: 100, priceGrowth: 1.5, odds: { common: 70, rare: 20, legendary: 10 } },
+  items: gameSettings.items,
 };
+const allIds = Object.keys(settings.items);
+const idsOf = (tier) => allIds.filter((id) => settings.items[id].tier === tier);
+const own = (ids) => Object.fromEntries(ids.map((id) => [id, 1]));
 
 function typeWords(game, count, length = 5) {
   for (let i = 0; i < count; i += 1) {
@@ -23,10 +22,10 @@ function typeWords(game, count, length = 5) {
   }
 }
 
-function startGame(t, score, items) {
+function startGame(t, score, items, random) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const events = [];
-  const game = new ScoreGame({ settings, score, items, onChange: (e) => events.push(e) });
+  const game = new ScoreGame({ settings, score, items, random, onChange: (e) => events.push(e) });
   return { game, events };
 }
 
@@ -97,7 +96,7 @@ test("nothing is scored when no word was finished", (t) => {
 });
 
 test("reset clears the score and items and cancels the round", (t) => {
-  const { game } = startGame(t, 50, { hands: 2 });
+  const { game } = startGame(t, 50, { even: 1 });
   game.wordFinished(4);
   game.reset();
   t.mock.timers.tick(10000);
@@ -113,12 +112,6 @@ test("points from the pop-ups go straight to the score and leave the round alone
   assert.equal(events.at(-1).type, "points");
   t.mock.timers.tick(3000);
   assert.equal(game.score, 129);
-});
-
-test("Hands adds 1 chip per word for each one bought", (t) => {
-  const { game } = startGame(t, 0, { hands: 3 });
-  typeWords(game, 2);
-  assert.deepEqual([game.chips, game.multiplier], [16, 1]);
 });
 
 test("Even# adds 1 to the multiplier every 2 words", (t) => {
@@ -153,7 +146,7 @@ test("Plasma balances chips and multiplier on a period, then the pause scores th
   typeWords(game, 4);
   game.periodPressed();
   assert.deepEqual([game.chips, game.multiplier, game.score], [11.5, 11.5, 0]);
-  assert.equal(events.at(-1).type, "balanced");
+  assert.deepEqual(events.at(-1).worked.map(({ id }) => id), ["plasma"]);
   t.mock.timers.tick(3000);
   assert.equal(game.score, 132);
 });
@@ -168,37 +161,113 @@ test("a period without Plasma only counts as typing", (t) => {
   assert.equal(events.at(-1).type, "typing");
 });
 
-test("buying takes the price from the score but not from the points earned", (t) => {
-  const { game } = startGame(t, 260);
-  assert.equal(game.buy("hands"), true);
-  assert.equal(game.buy("hands"), true);
-  assert.deepEqual([game.score, game.earned, game.items], [10, 260, { hands: 2 }]);
-  assert.equal(game.shopItems()[0].price, 225);
+test("a chest costs score, not points earned, and gives an item you don't own", (t) => {
+  // 0.69 picks the common tier, 0.99 its last item.
+  const rolls = [0.69, 0.99];
+  const [lucky, other] = idsOf("common").reverse();
+  const { game, events } = startGame(t, 260, { [lucky]: 1 }, () => rolls.shift());
+  assert.equal(game.chestPrice(), 150);
+  assert.equal(game.openChest(), true);
+  assert.deepEqual([game.score, game.earned], [110, 260]);
+  assert.deepEqual(game.items, { [lucky]: 1, [other]: 1 });
+  const { type, item, flashing } = events.at(-1);
+  assert.deepEqual([type, item.id, item.tier], ["bought", other, "common"]);
+  assert.deepEqual(flashing, allIds);
 });
 
-test("the shop refuses unknown, unaffordable and sold-out items", (t) => {
-  const { game, events } = startGame(t, 700);
-  assert.equal(game.buy("plasma"), false);
-  assert.equal(game.buy("toString"), false);
-  assert.equal(game.buy("even"), true);
-  assert.equal(game.buy("even"), false);
-  assert.equal(game.score, 400);
-  assert.equal(events.length, 1);
+test("the odds decide the tier", (t) => {
+  for (const [roll, tier] of [[0, "common"], [0.71, "rare"], [0.89, "rare"], [0.91, "legendary"]]) {
+    const rolls = [roll, 0];
+    const { game, events } = startGame(t, 100, {}, () => rolls.shift());
+    game.openChest();
+    assert.equal(events.at(-1).item.tier, tier);
+    t.mock.timers.reset();
+  }
+});
+
+test("each owned item raises the price of the chest", (t) => {
+  const { game } = startGame(t, 0, own(allIds.slice(0, 2)));
+  assert.equal(game.chestPrice(), 230);
+  game.sell(allIds[0]);
+  assert.equal(game.chestPrice(), 150);
+});
+
+test("opening chests until it is empty gives every item once", (t) => {
+  const { game, events } = startGame(t, 1e12);
+  for (let i = 0; i < allIds.length; i += 1) {
+    assert.equal(game.openChest(), true);
+  }
+  assert.deepEqual(Object.keys(game.items).sort(), [...allIds].sort());
+  assert.equal(events.length, allIds.length);
+  assert.equal(game.openChest(), false);
+  const { soldOut, canOpen, odds } = game.shop();
+  assert.deepEqual([soldOut, canOpen, odds], [true, false, {}]);
+});
+
+test("a finished tier shares its chance out among the others", (t) => {
+  const { game } = startGame(t, 0, own(idsOf("common")));
+  const { common, rare, legendary } = game.chestOdds();
+  assert.equal(common, undefined);
+  assert.ok(Math.abs(rare - 2 / 3) < 1e-9 && Math.abs(legendary - 1 / 3) < 1e-9);
+});
+
+test("a chest that costs too much stays closed", (t) => {
+  const { game, events } = startGame(t, 99);
+  assert.equal(game.openChest(), false);
+  assert.deepEqual([game.score, game.items, events.length], [99, {}, 0]);
+});
+
+test("selling adds to the score but not to the points earned, and removes the item", (t) => {
+  const { game } = startGame(t, 100, { even: 1 });
+  assert.equal(game.sell("even"), true);
+  assert.equal(game.sell("even"), false);
+  assert.equal(game.sell("toString"), false);
+  const { sellPrice } = settings.items.even;
+  assert.deepEqual([game.score, game.earned, game.items], [100 + sellPrice, 100, {}]);
+  game.wordFinished(5);
+  game.wordFinished(5);
+  assert.equal(game.multiplier, 1);
+});
+
+test("with the real prices, opening chests to sell the items always loses score", (t) => {
+  const tiers = Object.keys(gameSettings.chest.odds);
+  // The items left are worth the most when you own the cheapest of each tier.
+  const cheapestFirst = (tier) =>
+    idsOf(tier).sort((a, b) => settings.items[a].sellPrice - settings.items[b].sellPrice);
+  const { game } = startGame(t);
+  game.settings = gameSettings;
+  const check = (owned, [tier, ...later]) => {
+    if (tier) {
+      const ids = cheapestFirst(tier);
+      for (let count = 0; count <= ids.length; count += 1) {
+        check([...owned, ...ids.slice(0, count)], later);
+      }
+      return;
+    }
+    game.items = own(owned);
+    let value = 0;
+    for (const [left, chance] of Object.entries(game.chestOdds())) {
+      const prices = game.itemsLeft(left).map((id) => settings.items[id].sellPrice);
+      value += (chance * prices.reduce((sum, price) => sum + price, 0)) / prices.length;
+    }
+    assert.ok(value < game.chestPrice(), `${owned.length} items: ${value} >= ${game.chestPrice()}`);
+  };
+  check([], tiers);
 });
 
 test("the fire needs a few rounds, then a round worth over 5 times their average", (t) => {
   const { game, events } = startGame(t);
   for (let round = 0; round < 3; round += 1) {
     game.wordFinished(10);
-    assert.equal(events.at(-1).onFire, false);
+    assert.equal(events.at(-1).fireLevel, 0);
     t.mock.timers.tick(3000);
   }
   game.wordFinished(50);
-  assert.equal(events.at(-1).onFire, false);
+  assert.equal(events.at(-1).fireLevel, 0);
   game.wordFinished(1);
-  assert.equal(events.at(-1).onFire, true);
+  assert.equal(events.at(-1).fireLevel, 1);
   t.mock.timers.tick(3000);
-  assert.equal(events.at(-1).onFire, false);
+  assert.equal(events.at(-1).fireLevel, 0);
   game.wordFinished(10);
   t.mock.timers.tick(3000);
   assert.deepEqual(game.rounds, [10, 10, 51, 10]);
@@ -217,7 +286,7 @@ test("the fire counts Stuntman's chips", (t) => {
   const { game, events } = startGame(t, 0, { stuntman: 1 });
   game.rounds = [50, 50, 50];
   game.wordFinished(1);
-  assert.equal(events.at(-1).onFire, true);
+  assert.equal(events.at(-1).fireLevel, 1);
 });
 
 test("Doppelganger adds 1 to the multiplier for a repeated dictionary word", (t) => {
@@ -240,18 +309,18 @@ test("repeated words do nothing without Doppelganger", (t) => {
 test("Doom scroller adds 10 once per round, after 10 words", (t) => {
   const { game } = startGame(t, 0, { doomScroller: 1 });
   typeWords(game, 9);
-  game.scrolled();
+  game.activity("scroll");
   assert.equal(game.multiplier, 1);
   game.wordFinished(5, false);
-  game.scrolled();
-  game.scrolled();
+  game.activity("scroll");
+  game.activity("scroll");
   assert.equal(game.multiplier, 11);
   t.mock.timers.tick(3000);
   assert.equal(game.score, 550);
-  game.scrolled();
+  game.activity("scroll");
   assert.equal(game.multiplier, 1);
   typeWords(game, 10);
-  game.scrolled();
+  game.activity("scroll");
   assert.equal(game.multiplier, 11);
 });
 
@@ -259,7 +328,17 @@ test("scrolling does nothing without Doom scroller and does not restart the paus
   const { game } = startGame(t);
   typeWords(game, 10);
   t.mock.timers.tick(2000);
-  game.scrolled();
+  game.activity("scroll");
   t.mock.timers.tick(1000);
   assert.equal(game.score, 50);
+});
+
+test("the fire grows with the round", (t) => {
+  const { game, events } = startGame(t);
+  game.rounds = [10, 10, 10];
+  const levels = [50, 1, 50, 100, 1000].map((length) => {
+    game.wordFinished(length);
+    return events.at(-1).fireLevel;
+  });
+  assert.deepEqual(levels, [0, 1, 2, 3, 3]);
 });

@@ -1,6 +1,13 @@
 import unittest
 
-from word_recorder import VK_BACK, VK_OEM_PERIOD, VK_PACKET, VK_SPACE, WordTracker
+from word_recorder import (
+    VK_BACK,
+    VK_OEM_PERIOD,
+    VK_PACKET,
+    VK_SPACE,
+    WordTracker,
+    describe_word,
+)
 
 VK_RETURN, VK_LEFT, VK_LSHIFT = 0x0D, 0x25, 0xA0
 
@@ -106,6 +113,60 @@ class WordTrackerTests(unittest.TestCase):
         self.type("viet")
         self.tap(VK_BACK, VK_BACK, VK_PACKET, VK_PACKET)
         self.assertEqual(self.tap(VK_SPACE), (4, False, False))
+
+
+class DescribeWordTests(unittest.TestCase):
+    def check(self, word, words_before=(), **expected):
+        traits = describe_word(word, list(words_before))
+        self.assertEqual({name: traits[name] for name in expected}, expected)
+
+    def test_letters(self):
+        self.check("bubble", doubleLetter=True, vowels=2, rareLetter=False)
+        self.check("quiz", rareLetter=True, doubleLetter=False)
+        self.check("noon", palindrome=True)
+        self.check("hello", palindrome=False)
+        self.check("a", palindrome=False)
+
+    def test_syllables(self):
+        for word, syllables in (("dog", 1), ("hello", 2), ("banana", 3)):
+            self.check(word, syllables=syllables)
+
+    def test_last_mark(self):
+        for word, mark in (("hello", ""), ("hello,", ","), ("Hello!", "!"), ("hello?", "?"), ("hello.", "")):
+            self.check(word, mark=mark)
+
+    def test_compared_with_the_word_before(self):
+        self.check("dog", ["big", "door"], alliterates=True, chains=False)
+        self.check("rabbit", ["big", "door"], alliterates=False, chains=True)
+        self.check("dog", alliterates=False, chains=False, rhymes=False)
+
+    def test_rhymes_with_the_last_6_words(self):
+        self.check("time", ["rhyme"], rhymes=True)
+        self.check("time", ["rhyme"] + ["dog"] * 5, rhymes=True)
+        self.check("time", ["rhyme"] + ["dog"] * 6, rhymes=False)
+        self.check("time", ["time"], rhymes=False)
+        self.check("time", ["qzxv"], rhymes=False)
+
+    def test_facts_never_contain_the_word(self):
+        self.assertNotIn("hello", str(describe_word("hello!", ["hello"])).lower())
+
+    def test_tracker_keeps_facts_for_known_words_and_forgets_the_round(self):
+        tracker = WordTracker()
+
+        def type_word(text):
+            for key in (*map(ord, text.upper()), VK_SPACE):
+                tracker.press(key)
+                tracker.release(key)
+
+        type_word("rhyme")
+        type_word("time")
+        self.assertTrue(tracker.traits["rhymes"])
+        type_word("qzxv")
+        self.assertEqual(tracker.traits, {})
+        tracker.start_round()
+        self.assertEqual(tracker.round_words, [])
+        type_word("time")
+        self.assertFalse(tracker.traits["rhymes"])
 
 
 if __name__ == "__main__":

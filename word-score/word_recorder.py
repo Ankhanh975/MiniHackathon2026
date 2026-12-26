@@ -1,10 +1,10 @@
 """Reports the length of each word typed in any app on Windows.
 
 The current word is kept in memory only until it is checked against a local
-dictionary. The words of the current round are also kept in memory, to notice
-repeated words. Each word's length, whether it was found or repeated, and period
-presses (for the Plasma item) are reported to the app. The text itself is never
-reported or saved.
+dictionary. The words of the current round are also kept in memory, to compare
+new words with them. The app gets each word's length, whether it was found or
+repeated, a few facts that items use (see describe_word), and presses of the
+period and Backspace. The text itself is never reported or saved.
 """
 
 import ctypes
@@ -47,7 +47,23 @@ PUNCTUATION_KEYS = {
     0xDE: ("'", '"'),
     0xE2: ("\\", "|"),
 }
-ENGLISH_WORDS = frozenset(word.lower() for word in cmudict.words())
+
+
+def rhyme_and_syllables(sounds):
+    """The rhyme is every sound from the last stressed vowel on. Vowels end with
+    a digit: 0 means unstressed."""
+    vowels = [index for index, sound in enumerate(sounds) if sound[-1].isdigit()]
+    stressed = [index for index in vowels if sounds[index][-1] != "0"]
+    rhyme = " ".join(sounds[stressed[-1]:]).rstrip("12") if stressed else ""
+    return rhyme, len(vowels)
+
+
+# Each word's rhyme and number of syllables, from its first pronunciation.
+ENGLISH_WORDS = {
+    word.lower(): rhyme_and_syllables(pronunciations[0])
+    for word, pronunciations in cmudict.dict().items()
+}
+RHYME_WORDS = 6  # How many words back a rhyme counts.
 NUMBER_PAD = "0123456789*+,-./"  # from key 0x60
 WORD_BOUNDARY_PUNCTUATION = ".,!?;:\"'()[]{}"
 
@@ -60,17 +76,40 @@ def is_english_word(word):
     return without_punctuation(word) in ENGLISH_WORDS
 
 
+def describe_word(word, words_before):
+    """Facts about a dictionary word. The app gets these instead of the word."""
+    text = without_punctuation(word)
+    letters = [letter for letter in text if letter.isalpha()]
+    rhyme, syllables = ENGLISH_WORDS[text]
+    before = words_before[-1] if words_before else " "
+    return {
+        "syllables": syllables,
+        "vowels": sum(letter in "aeiou" for letter in letters),
+        "doubleLetter": any(a == b for a, b in zip(letters, letters[1:])),
+        "rareLetter": any(letter in "jqxz" for letter in letters),
+        "palindrome": len(letters) > 2 and letters == letters[::-1],
+        "alliterates": text[0] == before[0],
+        "chains": text[0] == before[-1],
+        "rhymes": bool(rhyme) and any(
+            other != text and ENGLISH_WORDS.get(other, ("",))[0] == rhyme
+            for other in words_before[-RHYME_WORDS:]
+        ),
+        "mark": word[-1] if word[-1] in ",!?" else "",
+    }
+
+
 class WordTracker:
     """Keeps the current word in memory to check it when Space or a period ends it."""
 
     def __init__(self):
         self.length = 0
         self.word = ""
-        self.round_words = set()
+        self.round_words = []
+        self.traits = {}  # Facts about the latest word, from describe_word.
         self.held_keys = set()
 
     def start_round(self):
-        self.round_words = set()
+        self.round_words = []
 
     def finish_word(self, length):
         """Returns the length, and whether the word is in the dictionary and
@@ -80,9 +119,11 @@ class WordTracker:
             return None
         text = without_punctuation(word)
         repeated = text in self.round_words
+        valid = is_english_word(word)
+        self.traits = describe_word(word, self.round_words) if valid else {}
         if text:
-            self.round_words.add(text)
-        return length, is_english_word(word), repeated
+            self.round_words.append(text)
+        return length, valid, repeated
 
     def is_period(self, key, shortcut=False, shifted=False):
         """Call before press(), so that holding the key down counts once."""
@@ -205,7 +246,8 @@ def record_words(tracker):
             tracker.release(key)
         elif message in (WM_KEYDOWN, WM_SYSKEYDOWN):
             # Anonymous tap, including modifiers and word boundaries. Skip auto-repeat.
-            if key not in tracker.held_keys:
+            new_press = key not in tracker.held_keys
+            if new_press:
                 emit({"type": "tap"})
             window = user32.GetForegroundWindow()
             if window != active_window:
@@ -225,12 +267,14 @@ def record_words(tracker):
                     "length": length,
                     "valid": valid,
                     "repeated": repeated,
+                    "traits": tracker.traits,
                 })
             # After the word, so that Plasma balances the whole sentence.
             if period:
                 emit({"type": "period"})
             elif not word and key not in MODIFIER_KEYS:
-                emit({"type": "key"})
+                erased = key == VK_BACK and new_press and not shortcut
+                emit({"type": "backspace" if erased else "key"})
         return result
 
     hook_callback = hook_type(handle_key)
