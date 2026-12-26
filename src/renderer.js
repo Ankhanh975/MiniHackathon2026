@@ -1,5 +1,13 @@
 const celebrationLayer = document.getElementById("celebrations");
+const comboValue = document.getElementById("session-combo");
+const goldValue = document.getElementById("session-gold");
+const levelValue = document.getElementById("session-level");
+const sessionTimeValue = document.getElementById("session-time");
+const sessionStartedAt = Date.now();
 let typingPaletteIndex = 0;
+let sessionGold = 0;
+let currentLevel = 1;
+let comboResetTimer;
 const scrollDirections = {
   up: { arrow: "↑", x: 0, y: -120 },
   down: { arrow: "↓", x: 0, y: 120 },
@@ -21,6 +29,57 @@ const celebrationContent = {
     className: "window-switch",
   },
 };
+
+function updateSessionTime() {
+  const elapsedSeconds = Math.floor((Date.now() - sessionStartedAt) / 1000);
+  const hours = Math.floor(elapsedSeconds / 3600);
+  const minutes = Math.floor((elapsedSeconds % 3600) / 60);
+  const seconds = elapsedSeconds % 60;
+  const formattedTime = [hours, minutes, seconds]
+    .map((part) => String(part).padStart(2, "0"));
+
+  sessionTimeValue.textContent =
+    hours > 0 ? formattedTime.join(":") : formattedTime.slice(1).join(":");
+}
+
+function updateSessionProgress() {
+  goldValue.textContent = String(sessionGold);
+  levelValue.textContent = String(currentLevel);
+}
+
+function updateCombo(clicks) {
+  if (comboResetTimer) {
+    clearTimeout(comboResetTimer);
+    comboResetTimer = undefined;
+  }
+
+  comboValue.textContent = clicks > 1 ? `x${clicks}` : "—";
+  if (clicks > 1) {
+    comboResetTimer = setTimeout(() => {
+      comboValue.textContent = "—";
+      comboResetTimer = undefined;
+    }, 1500);
+  }
+}
+
+function showMouseClickCelebration(celebration) {
+  updateCombo(celebration.clicks);
+  if (celebration.xp > 0) {
+    sessionGold += celebration.xp;
+    updateSessionProgress();
+  }
+  showCelebration(celebration);
+}
+
+function showActivityReward(celebration) {
+  if (celebration.type === "milestone") {
+    currentLevel = celebration.level;
+  } else if (celebration.xp > 0) {
+    sessionGold += celebration.xp;
+  }
+  updateSessionProgress();
+  showCelebration(celebration);
+}
 
 function showCelebration(celebration) {
   const content = celebrationContent[celebration.type];
@@ -161,5 +220,9 @@ function getRandomNearbyCoordinate(position, size, margin) {
   return Math.round(Math.max(minimum, Math.min(maximum, boundedPosition + offset)));
 }
 
-window.overlay.onMouseClickCelebration(showCelebration);
-window.overlay.onActivityReward(showCelebration);
+updateSessionTime();
+updateSessionProgress();
+setInterval(updateSessionTime, 1000);
+
+window.overlay.onMouseClickCelebration(showMouseClickCelebration);
+window.overlay.onActivityReward(showActivityReward);

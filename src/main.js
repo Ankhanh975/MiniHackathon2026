@@ -2,6 +2,7 @@ const { app, BrowserWindow, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { getClickCelebration } = require("./click-celebration");
+const { getVirtualDesktopBounds } = require("./desktop-bounds");
 const {
   getActivityReward,
   getReachedXpMilestones,
@@ -12,7 +13,7 @@ const {
 const TYPING_REWARD_BATCH_MS = 150;
 
 let overlayWindow;
-let activeWindowBounds;
+let overlayBounds;
 let activeWindowId;
 let inputRecorder;
 let inputRecorderOutput = "";
@@ -28,11 +29,9 @@ let shuttingDown = false;
 let totalXp = 0;
 
 function createOverlayWindow() {
+  overlayBounds = getVirtualDesktopBounds(screen.getAllDisplays());
   overlayWindow = new BrowserWindow({
-    x: 0,
-    y: 0,
-    width: 1,
-    height: 1,
+    ...overlayBounds,
     frame: false,
     transparent: true,
     backgroundColor: "#00000000",
@@ -53,53 +52,29 @@ function createOverlayWindow() {
   overlayWindow.setIgnoreMouseEvents(true);
 }
 
-function hasValidBounds(bounds) {
-  return (
-    Number.isFinite(bounds.x) &&
-    Number.isFinite(bounds.y) &&
-    Number.isFinite(bounds.width) &&
-    Number.isFinite(bounds.height) &&
-    bounds.width > 0 &&
-    bounds.height > 0
-  );
+function updateOverlayBounds() {
+  overlayBounds = getVirtualDesktopBounds(screen.getAllDisplays());
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.setBounds(overlayBounds);
+  }
 }
 
-async function startTrackingActiveWindow() {
+async function startTrackingWindowSwitches() {
   const { activeWindow } = await import("get-windows");
 
-  async function updateOverlay() {
+  async function checkActiveWindow() {
     try {
       const target = await activeWindow();
-      const targetBounds = target && (target.bounds || target.contentBounds);
-
       if (
         !target ||
         !target.owner ||
         !Number.isFinite(target.id) ||
         !Number.isFinite(target.owner.processId) ||
-        target.owner.processId === process.pid ||
-        !hasValidBounds(targetBounds)
+        target.owner.processId === process.pid
       ) {
         flushTypingReward();
         flushScrollReward();
-        activeWindowBounds = undefined;
-        overlayWindow.hide();
-        return;
-      }
-
-      const dipBounds = screen.screenToDipRect(null, targetBounds);
-      const bounds = {
-        x: Math.round(dipBounds.x),
-        y: Math.round(dipBounds.y),
-        width: Math.round(dipBounds.width),
-        height: Math.round(dipBounds.height),
-      };
-
-      if (!hasValidBounds(bounds)) {
-        flushTypingReward();
-        flushScrollReward();
-        activeWindowBounds = undefined;
-        overlayWindow.hide();
+        activeWindowId = undefined;
         return;
       }
 
@@ -109,41 +84,31 @@ async function startTrackingActiveWindow() {
         flushTypingReward();
         flushScrollReward();
       }
-      overlayWindow.setBounds(bounds);
-      activeWindowBounds = bounds;
       activeWindowId = target.id;
-      if (!overlayWindow.isVisible()) {
-        overlayWindow.showInactive();
-      }
       if (switchedWindows) {
         handleActivityReward("window_switch");
       }
     } catch (error) {
-      console.error("Unable to update the active window overlay:", error);
+      console.error("Unable to detect the active window:", error);
     } finally {
-      setTimeout(updateOverlay, 250);
+      setTimeout(checkActiveWindow, 250);
     }
   }
 
-  updateOverlay();
+  checkActiveWindow();
 }
 
 function handleMouseClick(event) {
   const celebration = getClickCelebration(event);
-  if (!celebration || !activeWindowBounds || !overlayWindow.isVisible()) {
+  if (!celebration || !overlayBounds || !overlayWindow.isVisible()) {
     return;
   }
 
-  const point = screen.screenToDipPoint({
+  const position = getOverlayPosition({
     x: celebration.x,
     y: celebration.y,
   });
-  if (
-    point.x < activeWindowBounds.x ||
-    point.y < activeWindowBounds.y ||
-    point.x >= activeWindowBounds.x + activeWindowBounds.width ||
-    point.y >= activeWindowBounds.y + activeWindowBounds.height
-  ) {
+  if (!position) {
     return;
   }
 
@@ -151,8 +116,8 @@ function handleMouseClick(event) {
     type: celebration.type,
     clicks: celebration.clicks,
     xp: celebration.xp,
-    x: point.x - activeWindowBounds.x,
-    y: point.y - activeWindowBounds.y,
+    x: position.x,
+    y: position.y,
   });
   if (celebration.xp > 0) {
     recordXpReward(celebration.xp);
@@ -161,14 +126,14 @@ function handleMouseClick(event) {
 
 function handleActivityReward(activityType, event) {
   const reward = getActivityReward(activityType);
-  if (!reward || !activeWindowBounds || !overlayWindow.isVisible()) {
+  if (!reward || !overlayBounds || !overlayWindow.isVisible()) {
     return;
   }
 
   const position =
     activityType === "window_switch"
-      ? { x: activeWindowBounds.width / 2, y: activeWindowBounds.height / 2 }
-      : getActivityPosition(event);
+      ? { x: overlayBounds.width / 2, y: overlayBounds.height / 2 }
+      : getOverlayPosition(event);
   if (!position) {
     return;
   }
@@ -221,7 +186,7 @@ function flushScrollReward() {
   pendingScrollDirection = undefined;
 
   const reward = getScrollReward(scrollCount, position, direction);
-  if (!reward || !activeWindowBounds || !overlayWindow.isVisible()) {
+  if (!reward || !overlayBounds || !overlayWindow.isVisible()) {
     return;
   }
 
@@ -239,41 +204,41 @@ function recordXpReward(xp) {
       label: "LEVEL UP!",
       level: milestone.level,
       xp: milestone.xp,
-      x: activeWindowBounds.width / 2,
-      y: activeWindowBounds.height / 2,
+      x: overlayBounds.width / 2,
+      y: overlayBounds.height / 2,
     });
   }
 }
 
-function getActivityPosition(event) {
+function getOverlayPosition(event) {
   if (
     !event ||
     !Number.isFinite(event.x) ||
     !Number.isFinite(event.y) ||
-    !activeWindowBounds
+    !overlayBounds
   ) {
     return undefined;
   }
 
   const point = screen.screenToDipPoint({ x: event.x, y: event.y });
   if (
-    point.x < activeWindowBounds.x ||
-    point.y < activeWindowBounds.y ||
-    point.x >= activeWindowBounds.x + activeWindowBounds.width ||
-    point.y >= activeWindowBounds.y + activeWindowBounds.height
+    point.x < overlayBounds.x ||
+    point.y < overlayBounds.y ||
+    point.x >= overlayBounds.x + overlayBounds.width ||
+    point.y >= overlayBounds.y + overlayBounds.height
   ) {
     return undefined;
   }
 
   return {
-    x: point.x - activeWindowBounds.x,
-    y: point.y - activeWindowBounds.y,
+    x: point.x - overlayBounds.x,
+    y: point.y - overlayBounds.y,
   };
 }
 
 function handleTypingActivity(event) {
   const reward = getActivityReward("key_press");
-  const position = getActivityPosition(event);
+  const position = getOverlayPosition(event);
   if (!reward || !position || !overlayWindow.isVisible()) {
     return;
   }
@@ -300,7 +265,7 @@ function flushTypingReward() {
   pendingTypingPosition = undefined;
 
   const reward = getTypingReward(keyPresses, position);
-  if (!reward || !activeWindowBounds || !overlayWindow.isVisible()) {
+  if (!reward || !overlayBounds || !overlayWindow.isVisible()) {
     return;
   }
 
@@ -395,8 +360,12 @@ app.whenReady().then(() => {
   createOverlayWindow();
   return overlayWindow.loadFile(path.join(__dirname, "index.html"));
 }).then(() => {
+  overlayWindow.showInactive();
+  screen.on("display-added", updateOverlayBounds);
+  screen.on("display-removed", updateOverlayBounds);
+  screen.on("display-metrics-changed", updateOverlayBounds);
   startInputRecorder();
-  return startTrackingActiveWindow();
+  return startTrackingWindowSwitches();
 }).catch((error) => {
   console.error("Unable to start the app overlay:", error);
   app.quit();

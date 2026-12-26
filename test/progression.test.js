@@ -74,12 +74,12 @@ test("combines scroll events into one XP combo reward", () => {
 
 test("returns each 100 XP milestone crossed by a reward", () => {
   assert.deepEqual(getReachedXpMilestones(99, 101), [
-    { level: 1, xp: 100 },
+    { level: 2, xp: 100 },
   ]);
   assert.deepEqual(getReachedXpMilestones(95, 305), [
-    { level: 1, xp: 100 },
-    { level: 2, xp: 200 },
-    { level: 3, xp: 300 },
+    { level: 2, xp: 100 },
+    { level: 3, xp: 200 },
+    { level: 4, xp: 300 },
   ]);
   assert.deepEqual(getReachedXpMilestones(100, 100), []);
 });

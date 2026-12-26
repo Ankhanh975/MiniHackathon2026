@@ -8,14 +8,23 @@ test("renders activity rewards with their labels and gold amounts", () => {
   const rendered = [];
   let activityRewardHandler;
   let mouseClickCelebrationHandler;
+  let currentTime = 10_000;
+  let nextTimerId = 0;
+  let sessionTimeInterval;
+  const timeouts = new Map();
   const celebrationLayer = {
     append(toast) {
       rendered.push(toast);
     },
   };
+  const hudElements = new Map(
+    ["session-combo", "session-gold", "session-level", "session-time"].map(
+      (id) => [id, { textContent: "" }],
+    ),
+  );
   const document = {
-    getElementById() {
-      return celebrationLayer;
+    getElementById(id) {
+      return id === "celebrations" ? celebrationLayer : hudElements.get(id);
     },
     createElement() {
       return {
@@ -54,7 +63,24 @@ test("renders activity rewards with their labels and gold amounts", () => {
   );
   const math = Object.create(Math);
   math.random = () => randomValues.shift() ?? 0.5;
-  vm.runInNewContext(source, { document, window, Math: math });
+  vm.runInNewContext(source, {
+    document,
+    window,
+    Math: math,
+    Date: { now: () => currentTime },
+    setInterval(callback) {
+      sessionTimeInterval = callback;
+      return 1;
+    },
+    setTimeout(callback, delay) {
+      const timerId = ++nextTimerId;
+      timeouts.set(timerId, { callback, delay });
+      return timerId;
+    },
+    clearTimeout(timerId) {
+      timeouts.delete(timerId);
+    },
+  });
 
   for (const reward of [
     { type: "typing", label: "TYPING", xp: 1, x: 200, y: 200 },
@@ -72,7 +98,7 @@ test("renders activity rewards with their labels and gold amounts", () => {
     {
       type: "milestone",
       label: "LEVEL UP!",
-      level: 1,
+      level: 2,
       xp: 100,
       x: 400,
       y: 300,
@@ -119,7 +145,7 @@ test("renders activity rewards with their labels and gold amounts", () => {
       "+1 GOLD",
       "+6 GOLD",
       "+5 GOLD",
-      "LEVEL 1 - 100 GOLD",
+      "LEVEL 2 - 100 GOLD",
       "+5 GOLD",
       undefined,
     ],
@@ -157,4 +183,26 @@ test("renders activity rewards with their labels and gold amounts", () => {
   assert.equal(rendered[5].children.length, 4);
   assert.equal(rendered[6].className, "celebration click");
   assert.equal(rendered[6].children.length, 3);
+  assert.equal(hudElements.get("session-gold").textContent, "18");
+  assert.equal(hudElements.get("session-level").textContent, "2");
+  assert.equal(hudElements.get("session-combo").textContent, "—");
+  assert.equal(hudElements.get("session-time").textContent, "00:00");
+
+  mouseClickCelebrationHandler({
+    type: "triple",
+    clicks: 3,
+    xp: 25,
+    x: 200,
+    y: 200,
+  });
+  assert.equal(hudElements.get("session-gold").textContent, "43");
+  assert.equal(hudElements.get("session-combo").textContent, "x3");
+  assert.deepEqual([...timeouts.values()].map(({ delay }) => delay), [1500]);
+
+  currentTime += 65_000;
+  sessionTimeInterval();
+  assert.equal(hudElements.get("session-time").textContent, "01:05");
+
+  [...timeouts.values()][0].callback();
+  assert.equal(hudElements.get("session-combo").textContent, "—");
 });

@@ -101,7 +101,7 @@ function getReachedXpMilestones(previousXp, nextXp) {
     milestone += XP_PER_LEVEL
   ) {
     milestones.push({
-      level: milestone / XP_PER_LEVEL,
+      level: milestone / XP_PER_LEVEL + 1,
       xp: milestone,
     });
   }

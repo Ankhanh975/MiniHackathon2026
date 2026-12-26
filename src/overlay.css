@@ -14,6 +14,165 @@ body {
   pointer-events: none;
 }
 
+#session-hud {
+  position: fixed;
+  z-index: 1000;
+  top: 50%;
+  left: 20px;
+  display: grid;
+  width: 224px;
+  gap: 8px;
+  padding: 8px;
+  border: 3px solid #6b55ed;
+  border-radius: 13px;
+  background: #141a38;
+  box-shadow:
+    0 0 0 3px #27235a,
+    0 10px 24px rgb(0 0 0 / 48%),
+    inset 0 0 0 2px rgb(255 255 255 / 8%);
+  color: #fff;
+  font-family: "Courier New", Consolas, monospace;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.hud-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 2px solid #a69aff;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #7967ff, #5142c8);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-shadow: 1px 2px #382c9b;
+}
+
+.hud-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #d6fbdc;
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  text-shadow: none;
+}
+
+.hud-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8bff9e;
+  box-shadow: 0 0 7px rgb(139 255 158 / 80%);
+}
+
+.hud-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 0 9px;
+  border: 2px solid #5850c9;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #22234d, #191a3b);
+}
+
+.hud-label {
+  color: #c7c2ff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.hud-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #fff;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-shadow: 1px 2px #39347a;
+}
+
+.hud-combo {
+  display: grid;
+  gap: 5px;
+  padding: 7px;
+  border-color: #4c48a9;
+  background: #10162c;
+}
+
+.combo-meter {
+  display: grid;
+  min-height: 58px;
+  place-items: center;
+  border: 2px solid #303360;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #1598ed 0 49%, #ef4f59 51% 100%);
+  box-shadow: inset 0 -4px rgb(0 0 0 / 18%);
+}
+
+.combo-value {
+  color: #fff;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 2px 3px #352f8a, 0 0 10px rgb(255 255 255 / 35%);
+}
+
+.hud-gold .hud-value {
+  color: #ffce57;
+  font-size: 25px;
+  text-shadow: 1px 2px #744a16;
+}
+
+.gold-icon {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 2px solid #fff0a1;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffe995, #e79b22);
+  box-shadow: 0 2px #9a6217;
+  color: #71410b;
+  font-size: 11px;
+  font-weight: 900;
+  text-shadow: none;
+}
+
+.hud-footer {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 7px;
+}
+
+.hud-compact {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 4px;
+}
+
+.hud-compact .hud-value {
+  font-size: 20px;
+}
+
+.hud-time {
+  background: linear-gradient(180deg, #282255, #1b1b42);
+}
+
+.hud-time .hud-value {
+  color: #d5caff;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
 .celebration {
   --accent: #aeeaff;
   --glow: #20d9ff;
