@@ -42,6 +42,12 @@ window.wordScore.onGameEvent((event) => {
     return;
   }
 
+  if (event.type === "points") {
+    show("score", event.score);
+    bump("score");
+    return;
+  }
+
   if (event.type === "scored") {
     // Leave the finished round on screen for a moment before clearing it.
     elements.message.textContent = `+${event.points.toLocaleString("en-US")}`;

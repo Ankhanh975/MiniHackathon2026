@@ -1,23 +1,21 @@
 # Word Score
 
-A small overlay that turns writing into points, in any app.
+A small panel that turns writing into points, in any app.
 
 1. Type a word and press **Space**. Its number of characters is added to the blue **chips**, and the red **multiplier** goes up by 1.
 2. Stop typing for 3 seconds. Chips × multiplier is added to your **score**, and a new round starts.
 
+Click combos, hotkeys, scrolling and switching windows also add [points](../src/README.md) straight to the score.
+
 ## Run
 
-From the project folder, with Node.js packages installed and Python 3.10 or later:
+The panel is part of the main app. See the [main README](../README.md).
 
-```powershell
-npx electron word-score
-```
-
-Drag the panel to move it. To reset the score or quit, right-click the blue and red icon in the system tray.
+It opens at the left edge of the screen. Drag it to move it. To reset the score or quit the app, right-click the blue and red icon in the system tray.
 
 ## Change the rules
 
-The pause length and the multiplier rule are in `settings.js`. "+1 per word" is a placeholder.
+The pause length, the multiplier rule and the points for other actions are in `settings.js`. "+1 per word" is a placeholder.
 
 ## What counts
 

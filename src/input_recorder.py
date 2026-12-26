@@ -134,6 +134,9 @@ def is_pressed(virtual_key):
 def get_key_activity_type(virtual_key, pressed_keys):
     if virtual_key in MODIFIER_KEY_CODES:
         return None
+    # AltGr reports Ctrl+Alt but types ordinary characters.
+    if {win32con.VK_RMENU, win32con.VK_CONTROL} <= pressed_keys:
+        return "key_press"
     if pressed_keys.intersection(SHORTCUT_MODIFIER_KEY_CODES):
         return "hotkey"
     return "key_press"
@@ -216,11 +219,11 @@ def record_inputs():
             pressed_keys.update(pressed_modifier_keys)
             current_keys = pressed_keys - MODIFIER_KEY_CODES
             for key_code in current_keys - previous_keys:
-                key_activity_type = get_key_activity_type(key_code, pressed_keys)
-                if key_activity_type is None:
+                # Ordinary typing scores through the words in word-score.
+                if get_key_activity_type(key_code, pressed_keys) != "hotkey":
                     continue
                 x, y = get_keyboard_position()
-                emit({"type": key_activity_type, "x": x, "y": y})
+                emit({"type": "hotkey", "x": x, "y": y})
             previous_keys = current_keys
 
             mouse_is_down = is_pressed(win32con.VK_LBUTTON)

@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-test("renders activity rewards with their labels and gold amounts", () => {
+test("renders activity rewards with their labels and points", () => {
   const rendered = [];
   let activityRewardHandler;
   let mouseClickCelebrationHandler;
@@ -34,7 +34,6 @@ test("renders activity rewards with their labels and gold amounts", () => {
       };
     },
   };
-  const randomValues = [0.25, 0.5, 0.75, 0.25];
   const window = {
     innerWidth: 800,
     innerHeight: 600,
@@ -52,44 +51,40 @@ test("renders activity rewards with their labels and gold amounts", () => {
     path.join(__dirname, "..", "src", "renderer.js"),
     "utf8",
   );
-  const math = Object.create(Math);
-  math.random = () => randomValues.shift() ?? 0.5;
-  vm.runInNewContext(source, { document, window, Math: math });
+  vm.runInNewContext(source, { document, window });
 
   for (const reward of [
-    { type: "typing", label: "TYPING", xp: 1, x: 200, y: 200 },
-    { type: "typing", label: "TYPING", xp: 1, x: 200, y: 200 },
     {
       type: "scroll",
       label: "SCROLL COMBO x3",
-      xp: 6,
+      points: 6,
       x: 200,
       y: 200,
       direction: "down",
       count: 3,
     },
-    { type: "window_switch", label: "WINDOW SWITCH", xp: 5, x: 200, y: 200 },
+    { type: "window_switch", label: "WINDOW SWITCH", points: 5, x: 200, y: 200 },
     {
       type: "milestone",
       label: "LEVEL UP!",
       level: 2,
-      xp: 100,
+      points: 100,
       x: 400,
       y: 300,
     },
-    { type: "hotkey", label: "HOTKEY", xp: 5, x: 200, y: 200 },
+    { type: "hotkey", label: "HOTKEY", points: 5, x: 200, y: 200 },
   ]) {
     activityRewardHandler(reward);
   }
   mouseClickCelebrationHandler({
     type: "click",
     clicks: 1,
-    xp: 0,
+    points: 0,
     x: 200,
     y: 200,
   });
 
-  assert.equal(rendered.length, 7);
+  assert.equal(rendered.length, 5);
   assert.deepEqual(
     rendered.map((toast) =>
       toast.className.includes("milestone")
@@ -97,8 +92,6 @@ test("renders activity rewards with their labels and gold amounts", () => {
         : toast.children[2].textContent,
     ),
     [
-      "TYPING",
-      "TYPING",
       "SCROLL COMBO x3",
       "WINDOW SWITCH",
       "LEVEL UP!",
@@ -115,20 +108,16 @@ test("renders activity rewards with their labels and gold amounts", () => {
           : undefined,
     ),
     [
-      "+1 GOLD",
-      "+1 GOLD",
-      "+6 GOLD",
-      "+5 GOLD",
-      "LEVEL 2 - 100 GOLD",
-      "+5 GOLD",
+      "+6 POINTS",
+      "+5 POINTS",
+      "LEVEL 2 - 100 POINTS",
+      "+5 POINTS",
       undefined,
     ],
   );
   assert.deepEqual(
     rendered.map((toast) => [toast.style.left, toast.style.top]),
     [
-      ["175px", "200px"],
-      ["225px", "175px"],
       ["200px", "200px"],
       ["200px", "200px"],
       ["0", "0"],
@@ -136,25 +125,23 @@ test("renders activity rewards with their labels and gold amounts", () => {
       ["200px", "200px"],
     ],
   );
-  assert.equal(rendered[0].className, "celebration typing typing-palette-0");
-  assert.equal(rendered[1].className, "celebration typing typing-palette-1");
-  assert.equal(rendered[2].className, "celebration scroll combo");
-  assert.equal(rendered[2].style.properties["--scroll-shift-x"], "0px");
-  assert.equal(rendered[2].style.properties["--scroll-shift-y"], "120px");
+  assert.equal(rendered[0].className, "celebration scroll combo");
+  assert.equal(rendered[0].style.properties["--scroll-shift-x"], "0px");
+  assert.equal(rendered[0].style.properties["--scroll-shift-y"], "120px");
   assert.deepEqual(
-    rendered[2].children[0].children.map((arrow) => arrow.textContent),
+    rendered[0].children[0].children.map((arrow) => arrow.textContent),
     ["↓", "↓", "↓"],
   );
-  assert.equal(rendered[4].className, "celebration milestone");
-  assert.equal(rendered[4].children[0].children.length, 6);
-  assert.equal(rendered[4].children[0].children[0].children.length, 32);
+  assert.equal(rendered[2].className, "celebration milestone");
+  assert.equal(rendered[2].children[0].children.length, 6);
+  assert.equal(rendered[2].children[0].children[0].children.length, 32);
   assert.equal(
-    rendered[4].children[0].children[5].style.properties["--firework-delay"],
+    rendered[2].children[0].children[5].style.properties["--firework-delay"],
     "3250ms",
   );
-  assert.equal(rendered[4].children[1].className, "milestone-banner");
-  assert.equal(rendered[5].className, "celebration hotkey");
-  assert.equal(rendered[5].children.length, 4);
-  assert.equal(rendered[6].className, "celebration click");
-  assert.equal(rendered[6].children.length, 3);
+  assert.equal(rendered[2].children[1].className, "milestone-banner");
+  assert.equal(rendered[3].className, "celebration hotkey");
+  assert.equal(rendered[3].children.length, 4);
+  assert.equal(rendered[4].className, "celebration click");
+  assert.equal(rendered[4].children.length, 3);
 });

@@ -1,13 +1,11 @@
-# MiniHackathon 2026 overlays
+# Word Score
 
-Two separate Windows desktop overlays that make everyday computer use feel like a game.
+A Windows desktop overlay that makes everyday computer use feel like a game. It has two parts:
 
-| App | What it does | Folder | Start it with |
-| --- | --- | --- | --- |
-| **Word Score** | Each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score. | `word-score` | `npm start` |
-| **Click Gold** | Clicks, typing, hotkeys, scrolling and switching windows earn gold, shown in pop-ups. | `src` | `npm run start:gold` |
+- **Word score panel** (`word-score`): each word you finish with Space adds its length to your chips. When you pause, chips x multiplier is added to your score. [Rules and settings](word-score/README.md)
+- **Pop-ups** (`src`): click combos, hotkeys, scrolling and switching windows add points straight to the same score. [Points](src/README.md)
 
-Their READMEs have the details: [Word Score](word-score/README.md) and [Click Gold](src/README.md).
+The numbers are in `word-score/settings.js`. The app never stores or sends which keys you press.
 
 ## Requirements
 
@@ -19,23 +17,28 @@ Their READMEs have the details: [Word Score](word-score/README.md) and [Click Go
 
 ```powershell
 npm install
-python -m pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The second command is only needed for Click Gold. Word Score needs no Python packages.
-
-If `python` does not start the Python you want to use, set its path before starting either app:
+The app uses the Python in `.venv` if there is one, and `python` otherwise. To use a different one, set its path first:
 
 ```powershell
 $env:PYTHON = "C:\Path\To\python.exe"
 ```
+
+## Run
+
+```powershell
+npm start
+```
+
+Drag the panel to move it. To reset the score or quit, right-click the blue and red icon in the system tray.
 
 ## Tests
 
 ```powershell
 npm test
 python -m unittest discover -s word-score
-python -m unittest discover -s test -p "test_*.py"
+.venv\Scripts\python.exe -m unittest discover -s test -p "test_*.py"
 ```
-
-The last command tests Click Gold and needs its Python packages.

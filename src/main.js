@@ -5,12 +5,11 @@ const { getClickCelebration } = require("./click-celebration");
 const { getVirtualDesktopBounds } = require("./desktop-bounds");
 const {
   getActivityReward,
-  getReachedXpMilestones,
+  getReachedLevel,
   getScrollReward,
-  getTypingReward,
 } = require("./progression");
-
-const TYPING_REWARD_BATCH_MS = 150;
+const { getPythonPath } = require("./python-path");
+const { startWordPanel } = require("../word-score/panel");
 
 let overlayWindow;
 let overlayBounds;
@@ -18,15 +17,12 @@ let activeWindowId;
 let inputRecorder;
 let inputRecorderOutput = "";
 const lastActivityRewardAt = new Map();
-let pendingTypingKeyPresses = 0;
-let pendingTypingPosition;
-let typingRewardTimer;
 let pendingScrollCount = 0;
 let pendingScrollPosition;
 let pendingScrollDirection;
 let scrollRewardTimer;
 let shuttingDown = false;
-let totalXp = 0;
+let scoreGame;
 
 function createOverlayWindow() {
   overlayBounds = getVirtualDesktopBounds(screen.getAllDisplays());
@@ -72,7 +68,6 @@ async function startTrackingWindowSwitches() {
         !Number.isFinite(target.owner.processId) ||
         target.owner.processId === process.pid
       ) {
-        flushTypingReward();
         flushScrollReward();
         activeWindowId = undefined;
         return;
@@ -81,7 +76,6 @@ async function startTrackingWindowSwitches() {
       const switchedWindows =
         activeWindowId !== undefined && activeWindowId !== target.id;
       if (switchedWindows) {
-        flushTypingReward();
         flushScrollReward();
       }
       activeWindowId = target.id;
@@ -115,12 +109,12 @@ function handleMouseClick(event) {
   overlayWindow.webContents.send("mouse-click-celebration", {
     type: celebration.type,
     clicks: celebration.clicks,
-    xp: celebration.xp,
+    points: celebration.points,
     x: position.x,
     y: position.y,
   });
-  if (celebration.xp > 0) {
-    recordXpReward(celebration.xp);
+  if (celebration.points > 0) {
+    scoreGame.addPoints(celebration.points);
   }
 }
 
@@ -161,12 +155,11 @@ function handleActivityReward(activityType, event) {
   overlayWindow.webContents.send("activity-reward", {
     type: reward.type,
     label: reward.label,
-    xp: reward.xp,
+    points: reward.points,
     x: position.x,
     y: position.y,
-    ...(activityType === "scroll" ? { direction: event.direction } : {}),
   });
-  recordXpReward(reward.xp);
+  scoreGame.addPoints(reward.points);
 }
 
 function flushScrollReward() {
@@ -191,23 +184,23 @@ function flushScrollReward() {
   }
 
   overlayWindow.webContents.send("activity-reward", reward);
-  recordXpReward(reward.xp);
+  scoreGame.addPoints(reward.points);
 }
 
-function recordXpReward(xp) {
-  const previousXp = totalXp;
-  totalXp += xp;
-
-  for (const milestone of getReachedXpMilestones(previousXp, totalXp)) {
-    overlayWindow.webContents.send("activity-reward", {
-      type: "milestone",
-      label: "LEVEL UP!",
-      level: milestone.level,
-      xp: milestone.xp,
-      x: overlayBounds.width / 2,
-      y: overlayBounds.height / 2,
-    });
+function celebrateLevel(previousScore, nextScore) {
+  const reached = getReachedLevel(previousScore, nextScore);
+  if (!reached) {
+    return;
   }
+
+  overlayWindow.webContents.send("activity-reward", {
+    type: "milestone",
+    label: "LEVEL UP!",
+    level: reached.level,
+    points: reached.points,
+    x: overlayBounds.width / 2,
+    y: overlayBounds.height / 2,
+  });
 }
 
 function getOverlayPosition(event) {
@@ -236,43 +229,6 @@ function getOverlayPosition(event) {
   };
 }
 
-function handleTypingActivity(event) {
-  const reward = getActivityReward("key_press");
-  const position = getOverlayPosition(event);
-  if (!reward || !position || !overlayWindow.isVisible()) {
-    return;
-  }
-
-  pendingTypingKeyPresses += 1;
-  pendingTypingPosition = position;
-  if (!typingRewardTimer) {
-    typingRewardTimer = setTimeout(flushTypingReward, TYPING_REWARD_BATCH_MS);
-  }
-}
-
-function flushTypingReward() {
-  if (typingRewardTimer) {
-    clearTimeout(typingRewardTimer);
-    typingRewardTimer = undefined;
-  }
-  if (pendingTypingKeyPresses === 0) {
-    return;
-  }
-
-  const keyPresses = pendingTypingKeyPresses;
-  const position = pendingTypingPosition;
-  pendingTypingKeyPresses = 0;
-  pendingTypingPosition = undefined;
-
-  const reward = getTypingReward(keyPresses, position);
-  if (!reward || !overlayBounds || !overlayWindow.isVisible()) {
-    return;
-  }
-
-  overlayWindow.webContents.send("activity-reward", reward);
-  recordXpReward(reward.xp);
-}
-
 function handleInputRecorderEvent(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) {
     console.error("Python input recorder emitted an invalid event.");
@@ -281,11 +237,6 @@ function handleInputRecorderEvent(event) {
 
   if (event.type === "click") {
     handleMouseClick(event);
-    return;
-  }
-
-  if (event.type === "key_press") {
-    handleTypingActivity(event);
     return;
   }
 
@@ -308,7 +259,7 @@ function startInputRecorder() {
   }
 
   const scriptPath = path.join(__dirname, "input_recorder.py");
-  inputRecorder = spawn(process.env.PYTHON || "python", [scriptPath], {
+  inputRecorder = spawn(getPythonPath(), [scriptPath], {
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -356,20 +307,28 @@ function startInputRecorder() {
   });
 }
 
-app.whenReady().then(() => {
+async function start() {
+  await app.whenReady();
   createOverlayWindow();
-  return overlayWindow.loadFile(path.join(__dirname, "index.html"));
-}).then(() => {
+  await overlayWindow.loadFile(path.join(__dirname, "index.html"));
   overlayWindow.showInactive();
   screen.on("display-added", updateOverlayBounds);
   screen.on("display-removed", updateOverlayBounds);
   screen.on("display-metrics-changed", updateOverlayBounds);
+  scoreGame = await startWordPanel({ onScoreRaised: celebrateLevel });
   startInputRecorder();
-  return startTrackingWindowSwitches();
-}).catch((error) => {
-  console.error("Unable to start the app overlay:", error);
+  await startTrackingWindowSwitches();
+}
+
+// A second copy would count everything twice.
+if (app.requestSingleInstanceLock()) {
+  start().catch((error) => {
+    console.error("Unable to start the app overlay:", error);
+    app.quit();
+  });
+} else {
   app.quit();
-});
+}
 
 app.on("will-quit", () => {
   shuttingDown = true;

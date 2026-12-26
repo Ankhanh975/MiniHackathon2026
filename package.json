@@ -2,11 +2,10 @@
   "name": "word-score",
   "version": "0.1.0",
   "private": true,
-  "description": "Two Windows overlays: Word Score and Click Gold.",
-  "main": "word-score/main.js",
+  "description": "A Windows overlay with a word score panel and pop-ups.",
+  "main": "src/main.js",
   "scripts": {
-    "start": "electron word-score",
-    "start:gold": "electron src/main.js",
+    "start": "electron .",
     "test": "node --test"
   },
   "dependencies": {

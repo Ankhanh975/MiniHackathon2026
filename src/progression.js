@@ -1,31 +1,25 @@
+const { pointsPerLevel, rewards } = require("../word-score/settings");
+
 const activityRewards = {
-  key_press: {
-    type: "typing",
-    label: "TYPING",
-    xp: 1,
-    cooldownMs: 0,
-  },
   hotkey: {
     type: "hotkey",
     label: "HOTKEY",
-    xp: 5,
+    points: rewards.hotkey,
     cooldownMs: 0,
   },
   scroll: {
     type: "scroll",
     label: "SCROLL",
-    xp: 2,
+    points: rewards.scroll,
     cooldownMs: 350,
   },
   window_switch: {
     type: "window_switch",
     label: "WINDOW SWITCH",
-    xp: 5,
+    points: rewards.windowSwitch,
     cooldownMs: 0,
   },
 };
-
-const XP_PER_LEVEL = 100;
 
 function getActivityReward(activityType) {
   if (!Object.prototype.hasOwnProperty.call(activityRewards, activityType)) {
@@ -33,28 +27,6 @@ function getActivityReward(activityType) {
   }
 
   return { ...activityRewards[activityType] };
-}
-
-function getTypingReward(keyPresses, position) {
-  const reward = getActivityReward("key_press");
-  if (
-    !reward ||
-    !Number.isInteger(keyPresses) ||
-    keyPresses < 1 ||
-    !position ||
-    !Number.isFinite(position.x) ||
-    !Number.isFinite(position.y)
-  ) {
-    return undefined;
-  }
-
-  return {
-    type: reward.type,
-    label: keyPresses === 1 ? reward.label : `${reward.label} x${keyPresses}`,
-    xp: reward.xp * keyPresses,
-    x: position.x,
-    y: position.y,
-  };
 }
 
 function getScrollReward(scrollCount, position, direction) {
@@ -76,7 +48,7 @@ function getScrollReward(scrollCount, position, direction) {
       scrollCount === 1
         ? reward.label
         : `${reward.label} COMBO x${scrollCount}`,
-    xp: reward.xp * scrollCount,
+    points: reward.points * scrollCount,
     x: position.x,
     y: position.y,
     direction,
@@ -84,35 +56,18 @@ function getScrollReward(scrollCount, position, direction) {
   };
 }
 
-function getReachedXpMilestones(previousXp, nextXp) {
-  if (
-    !Number.isFinite(previousXp) ||
-    !Number.isFinite(nextXp) ||
-    previousXp < 0 ||
-    nextXp < previousXp
-  ) {
-    return [];
+// A round can pass several levels at once. Only the highest one is celebrated.
+function getReachedLevel(previousScore, nextScore) {
+  const levelsPassed = Math.floor(nextScore / pointsPerLevel);
+  if (levelsPassed <= Math.floor(previousScore / pointsPerLevel)) {
+    return undefined;
   }
-
-  const milestones = [];
-  for (
-    let milestone = Math.floor(previousXp / XP_PER_LEVEL) * XP_PER_LEVEL + XP_PER_LEVEL;
-    milestone <= nextXp;
-    milestone += XP_PER_LEVEL
-  ) {
-    milestones.push({
-      level: milestone / XP_PER_LEVEL + 1,
-      xp: milestone,
-    });
-  }
-  return milestones;
+  return { level: levelsPassed + 1, points: levelsPassed * pointsPerLevel };
 }
 
 module.exports = {
   activityRewards,
-  XP_PER_LEVEL,
   getActivityReward,
   getScrollReward,
-  getTypingReward,
-  getReachedXpMilestones,
+  getReachedLevel,
 };

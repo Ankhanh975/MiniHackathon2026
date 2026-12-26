@@ -1,3 +1,5 @@
+const { rewards } = require("../word-score/settings");
+
 function getClickCelebration(event) {
   if (
     event.button !== 1 ||
@@ -13,7 +15,7 @@ function getClickCelebration(event) {
     return {
       type: "click",
       clicks: 1,
-      xp: 0,
+      points: 0,
       x: event.x,
       y: event.y,
     };
@@ -28,7 +30,7 @@ function getClickCelebration(event) {
   return {
     type,
     clicks: event.clicks,
-    xp: 10 + (event.clicks - 2) * 15,
+    points: rewards.doubleClick + (event.clicks - 2) * rewards.extraClick,
     x: event.x,
     y: event.y,
   };

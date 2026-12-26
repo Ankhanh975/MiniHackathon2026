@@ -11,4 +11,16 @@ module.exports = {
   nextMultiplier(multiplier, wordLength) {
     return multiplier + 1;
   },
+
+  // Points that go straight to the score, without the multiplier.
+  rewards: {
+    doubleClick: 10,
+    extraClick: 15, // For the third click in a row and each one after it.
+    hotkey: 5,
+    scroll: 2, // For each step of the mouse wheel.
+    windowSwitch: 5,
+  },
+
+  // Fireworks every time the score passes a multiple of this.
+  pointsPerLevel: 1000,
 };

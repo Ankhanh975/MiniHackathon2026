@@ -69,6 +69,16 @@ class KeyboardActivityTests(unittest.TestCase):
             "hotkey",
         )
 
+    def test_altgr_typing_is_not_a_hotkey(self):
+        pressed_keys = {
+            ord("Q"),
+            input_recorder.win32con.VK_CONTROL,
+            input_recorder.win32con.VK_LCONTROL,
+            input_recorder.win32con.VK_MENU,
+            input_recorder.win32con.VK_RMENU,
+        }
+        self.assertEqual(get_key_activity_type(ord("Q"), pressed_keys), "key_press")
+
     def test_shifted_typing_remains_a_regular_key_press(self):
         self.assertEqual(
             get_key_activity_type(

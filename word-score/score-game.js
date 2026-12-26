@@ -39,6 +39,12 @@ class ScoreGame {
     this.report("scored", { points });
   }
 
+  // Adds points straight to the score and leaves the current round alone.
+  addPoints(points) {
+    this.score += points;
+    this.report("points", { points });
+  }
+
   reset() {
     clearTimeout(this.pauseTimer);
     this.score = 0;

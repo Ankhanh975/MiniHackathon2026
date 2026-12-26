@@ -1,5 +1,4 @@
 const celebrationLayer = document.getElementById("celebrations");
-let typingPaletteIndex = 0;
 const scrollDirections = {
   up: { arrow: "↑", x: 0, y: -120 },
   down: { arrow: "↓", x: 0, y: 120 },
@@ -11,7 +10,6 @@ const celebrationContent = {
   triple: { label: "TRIPLE!", sparkles: "✦ ✦ ✦", className: "triple" },
   combo: { sparkles: "✦ ✧ ✦ ✧ ✦", className: "combo" },
   click: { label: "CLICK!", sparkles: "✦", className: "click" },
-  typing: { label: "TYPING", sparkles: "✦ ✧ ✦", className: "typing" },
   hotkey: { label: "HOTKEY", sparkles: "✦ ✧ ✦", className: "hotkey" },
   scroll: { label: "SCROLL", sparkles: "", className: "scroll" },
   milestone: { label: "LEVEL UP!", sparkles: "✦ ✦ ✦ ✦", className: "milestone" },
@@ -36,20 +34,8 @@ function showCelebration(celebration) {
     toast.style.left = "0";
     toast.style.top = "0";
   } else {
-    const x =
-      celebration.type === "typing"
-        ? getRandomNearbyCoordinate(celebration.x, window.innerWidth, 100)
-        : celebration.x;
-    const y =
-      celebration.type === "typing"
-        ? getRandomNearbyCoordinate(celebration.y, window.innerHeight, 84)
-        : celebration.y;
-    toast.style.left = `${Math.max(100, Math.min(window.innerWidth - 100, x))}px`;
-    toast.style.top = `${Math.max(84, y)}px`;
-  }
-  if (celebration.type === "typing") {
-    toast.className += ` typing-palette-${typingPaletteIndex % 4}`;
-    typingPaletteIndex += 1;
+    toast.style.left = `${Math.max(100, Math.min(window.innerWidth - 100, celebration.x))}px`;
+    toast.style.top = `${Math.max(84, celebration.y)}px`;
   }
 
   const particles = document.createElement("span");
@@ -127,13 +113,13 @@ function showCelebration(celebration) {
   } else {
     toastChildren.push(sparkles, label);
   }
-  if (celebration.type === "milestone" || celebration.xp > 0) {
+  if (celebration.type === "milestone" || celebration.points > 0) {
     const points = document.createElement("span");
     points.className = "points";
     points.textContent =
       celebration.type === "milestone"
-        ? `LEVEL ${celebration.level} - ${celebration.xp} GOLD`
-        : `+${celebration.xp} GOLD`;
+        ? `LEVEL ${celebration.level} - ${celebration.points} POINTS`
+        : `+${celebration.points} POINTS`;
     if (celebrationContentElement) {
       celebrationContentElement.append(points);
     } else {
@@ -151,14 +137,6 @@ function showCelebration(celebration) {
     }
   });
   celebrationLayer.append(toast);
-}
-
-function getRandomNearbyCoordinate(position, size, margin) {
-  const minimum = Math.min(margin, size / 2);
-  const maximum = Math.max(minimum, size - margin);
-  const boundedPosition = Math.max(minimum, Math.min(maximum, position));
-  const offset = (Math.random() * 2 - 1) * 50;
-  return Math.round(Math.max(minimum, Math.min(maximum, boundedPosition + offset)));
 }
 
 window.overlay.onMouseClickCelebration(showCelebration);

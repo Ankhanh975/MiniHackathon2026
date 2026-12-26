@@ -1,25 +1,18 @@
-# Click Gold Overlay
+# Pop-ups
 
-A Windows desktop overlay that adds a little game-like feedback to everyday computer use. Double-, triple-, and higher left-click combos, typing, scrolling, and switching windows trigger colorful animated gold rewards.
+A transparent layer over all screens that shows animated pop-ups for what you do. Clicks pass through it to the app underneath. The points go straight to the score in the [word score panel](../word-score/README.md), without the multiplier.
 
-The overlay spans the virtual desktop, stays on top, and lets mouse input pass through to applications underneath.
+| Action | Points |
+| --- | --- |
+| Single click | None, only a pop-up |
+| Double-click | 10 |
+| Triple-click | 25, and 15 more for each extra click |
+| Hotkey with Ctrl, Alt or Windows | 5 |
+| Scrolling | 2 per wheel step, combined into one pop-up every 350 ms |
+| Switching windows | 5 |
 
-## Features
+Ordinary typing has no pop-up, because it already scores through words. Fireworks show each time the score passes another 1,000 points.
 
-- Single left-clicks show a pop-up without gold; left-click combos trigger animated gold rewards.
-- Double-click: **10 gold**; triple-click: **25 gold**; each additional click adds **15 gold**.
-- Typing: **1 gold per key press**, batched into pop-ups every 150 ms near the text caret (falling back to the mouse position when the app doesn't expose one); modifier-only presses don't count, and shortcut key presses with Ctrl, Alt, or Windows earn a separate **5 GOLD HOTKEY** pop-up; scrolling: **2 gold per scroll event**, combined into **SCROLL COMBO** pop-ups in 350 ms batches; switching windows: **5 gold**.
-- The session starts at level 1; each **100 gold** advances one level and triggers fireworks.
-- Global, transparent click-through overlay that is independent of the foreground window.
-- Python input recorder using `win32api` to detect global mouse, keyboard, and scroll activity.
-- Keyboard input is reported only as generic key-press activity; key identities and typed text are not sent or saved.
+To change these numbers, edit `rewards` and `pointsPerLevel` in [settings.js](../word-score/settings.js) and restart the app.
 
-## Run
-
-Set up the project first (see the [main README](../README.md)). Then, from the project folder:
-
-```powershell
-npm run start:gold
-```
-
-The Python recorder starts with the app and stops when the app exits. The overlay has no window or tray icon of its own, so press Ctrl+C in the terminal to quit.
+`input_recorder.py` detects clicks, scrolling and hotkeys. It never reports which keys were pressed.

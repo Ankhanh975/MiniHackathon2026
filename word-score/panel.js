@@ -1,14 +1,16 @@
+// The word score panel: chips, multiplier and score. src/main.js starts it.
 const { app, BrowserWindow, Menu, Tray, dialog, nativeImage, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
+const { getPythonPath } = require("../src/python-path");
 const { ScoreGame } = require("./score-game");
 const settings = require("./settings");
 
 const WINDOW = { width: 300, height: 210, margin: 16 };
 
-let overlay;
+let panel;
 let tray;
 let recorder;
 let quitting = false;
@@ -37,11 +39,12 @@ function saveScore(score) {
   }
 }
 
-function createOverlay() {
+function createPanel() {
   const { workArea } = screen.getPrimaryDisplay();
-  overlay = new BrowserWindow({
-    x: workArea.x + workArea.width - WINDOW.width - WINDOW.margin,
-    y: workArea.y + WINDOW.margin,
+  panel = new BrowserWindow({
+    // The middle of the left edge of the main screen.
+    x: workArea.x + WINDOW.margin,
+    y: workArea.y + Math.round((workArea.height - WINDOW.height) / 2),
     width: WINDOW.width,
     height: WINDOW.height,
     title: "Word Score",
@@ -58,8 +61,8 @@ function createOverlay() {
       backgroundThrottling: false,
     },
   });
-  overlay.setAlwaysOnTop(true, "screen-saver");
-  return overlay.loadFile(path.join(__dirname, "overlay.html"));
+  panel.setAlwaysOnTop(true, "screen-saver");
+  return panel.loadFile(path.join(__dirname, "overlay.html"));
 }
 
 function createTray(game) {
@@ -91,7 +94,7 @@ function stopWithError(message) {
 
 function startRecorder(game) {
   recorder = spawn(
-    process.env.PYTHON || "python",
+    getPythonPath(),
     [path.join(__dirname, "word_recorder.py")],
     { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] },
   );
@@ -117,29 +120,29 @@ function startRecorder(game) {
   });
 }
 
-async function start() {
-  await createOverlay();
+// Returns the game, so the pop-ups can add their points to the same score.
+async function startWordPanel({ onScoreRaised }) {
+  await createPanel();
+  let savedScore = loadScore();
   const game = new ScoreGame({
     settings,
-    score: loadScore(),
+    score: savedScore,
     onChange(event) {
-      if (event.type === "scored" || event.type === "reset") {
+      if (event.score !== savedScore) {
         saveScore(event.score);
       }
-      overlay.webContents.send("game-event", { ...event, pauseMs: settings.pauseMs });
+      panel.webContents.send("game-event", { ...event, pauseMs: settings.pauseMs });
+      if (event.score > savedScore) {
+        onScoreRaised(savedScore, event.score);
+      }
+      savedScore = event.score;
     },
   });
   game.report("start");
-  overlay.showInactive();
+  panel.showInactive();
   createTray(game);
   startRecorder(game);
-}
-
-// A second copy would count every word twice.
-if (app.requestSingleInstanceLock()) {
-  app.whenReady().then(start).catch((error) => stopWithError(String(error)));
-} else {
-  app.quit();
+  return game;
 }
 
 app.on("before-quit", () => {
@@ -148,3 +151,5 @@ app.on("before-quit", () => {
 app.on("will-quit", () => {
   recorder?.kill();
 });
+
+module.exports = { startWordPanel };

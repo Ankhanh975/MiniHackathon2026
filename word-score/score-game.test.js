@@ -58,3 +58,13 @@ test("reset clears the score and cancels the round", (t) => {
   t.mock.timers.tick(10000);
   assert.deepEqual([game.chips, game.multiplier, game.score], [0, 0, 0]);
 });
+
+test("points from the pop-ups go straight to the score and leave the round alone", (t) => {
+  const { game, events } = startGame(t, 100);
+  game.wordFinished(4);
+  game.addPoints(25);
+  assert.deepEqual([game.chips, game.multiplier, game.score], [4, 1, 125]);
+  assert.equal(events.at(-1).type, "points");
+  t.mock.timers.tick(3000);
+  assert.equal(game.score, 129);
+});
